@@ -4,25 +4,39 @@ Daylens is a local, privacy-first Android screen-time tracker built with Kotlin,
 
 ## Repository layout
 
-- `android-app/` contains the Android project, Gradle wrapper and app source.
+- `android/` contains the Android project, Gradle wrapper and app source.
+- `landing-page/` is reserved for the landing page.
 - `server/` contains the NestJS API and MongoDB integration.
 
 ## Build and test
 
-Open `android-app/` in Android Studio with the Android SDK installed. From the repository root, run the Gradle wrapper inside that folder.
+Open `android/` in Android Studio with the Android SDK installed. From the repository root, run the Gradle wrapper inside that folder.
 
 ```powershell
-Set-Location android-app
+Set-Location android
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
-The debug APK is written to `android-app/app/build/outputs/apk/debug/app-debug.apk`. A JDK compatible with the Gradle wrapper and Android Gradle Plugin is required. Android Studio's bundled JDK can be used through `JAVA_HOME`.
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. A JDK compatible with the Gradle wrapper and Android Gradle Plugin is required. Android Studio's bundled JDK can be used through `JAVA_HOME`.
+
+### Signed public releases
+
+The release signing keystore and its password are stored locally in `android/keystore/` and are excluded from Git. Back up both `daylens-release.jks` and `signing.properties` securely. Android updates must use the same signing key. Keep the files private and never upload them to GitHub.
+
+With the signing files present, build the public APK from `android/` using the following command.
+
+```powershell
+.\gradlew.bat :app:assembleRelease -PdaylensPublicRelease=true
+```
+
+This produces `app/build/outputs/apk/release/app-release.apk` without cloud credentials. Publish it on the GitHub release as `daylens-android.apk` to keep the landing page download links working. Increment `versionCode` and update `versionName` in `android/app/build.gradle.kts` for subsequent releases.
 
 ## Using Daylens
 
 1. Open Daylens and enable Usage Access in Android settings.
 2. Return to Home to see screen time, unlocks and app usage. Analytics supports day, week and month navigation and selectable chart bars.
 3. Open an app to inspect its sessions or change its category.
+4. Open **Leaderboard** to rank synced devices by screen time for Today or Week. The lowest screen time takes first place. Each row shows the device name, rank and screen time.
 
 Usage Access is a special Android permission. Daylens continues to show saved history when access is revoked and resumes collection when access is restored.
 
@@ -60,6 +74,10 @@ The app posts device metadata, settings and changed usage days to `POST /v1/devi
 
 Uploads are one-way. Cloud edits and deletions do not change local history, and reinstalling creates a new installation ID. Unchanged remote days are not checked or restored.
 
+The authenticated `GET /v1/leaderboard?period=today&deviceId=...` and `?period=week&deviceId=...` endpoints return device names, ranks and screen-time totals. The requesting device must have cloud sync enabled and have completed an upload. Rankings use each device's local date, with weeks starting Monday. Results reflect the latest uploads.
+
+Turning cloud sync off hides the device from the leaderboard through `POST /v1/devices/:deviceId/leaderboard/hide`. If the device is offline, Android queues the request until a connection is available. Other devices may still see the old ranking until the request succeeds. Previously uploaded data remains in the cloud. Enabling sync and completing an upload makes the device visible again. Devices running older app versions without the visibility flag are excluded from rankings.
+
 Android schedules background work about every 15 minutes and requests sync when the app opens or settings change. Android can delay work. Offline changes remain pending for retry. Turning sync off stops future syncs, although an in-flight request may finish. Existing cloud records remain until deleted.
 
 Reinstalling the app creates a new installation ID. This setup does not provide account-based cross-device sync or recovery after app data is removed.
@@ -83,7 +101,7 @@ The API listens on `127.0.0.1:3000` by default. Deploy it behind an HTTPS revers
 
 ### Android build configuration
 
-Set `DAYLENS_API_URL` and `DAYLENS_API_TOKEN` in the Gradle process environment. Alternatively, put `daylens.apiUrl` and `daylens.apiToken` in the ignored `android-app/local.properties` file. Environment variables take precedence. Use `https://daylens-alpha.vercel.app` for the URL and the same token configured on the backend.
+Set `DAYLENS_API_URL` and `DAYLENS_API_TOKEN` in the Gradle process environment. Alternatively, put `daylens.apiUrl` and `daylens.apiToken` in the ignored `android/local.properties` file. Environment variables take precedence. Use `https://daylens-alpha.vercel.app` for the URL and the same token configured on the backend.
 
 The app reads these values from `BuildConfig`. Enable Cloud sync in Settings to consent to uploads. Android generates an installation ID and the API creates its MongoDB documents on first sync.
 
@@ -105,7 +123,7 @@ The integration test creates and drops a uniquely named test database. Use a tes
 
 ## Project structure
 
-- `android-app/app/src/main/java/com/example/daylens/tracking` contains event reconstruction, Android usage access, app metadata and periodic reminders.
+- `android/app/src/main/java/com/example/daylens/tracking` contains event reconstruction, Android usage access, app metadata and periodic reminders.
 - `data` contains Room, preferences and the repository.
 - `domain/statistics` contains usage summaries, period calculations and category totals.
 - `presentation` contains the view model and app-picker data preparation.
@@ -113,6 +131,6 @@ The integration test creates and drops a uniquely named test database. Use a tes
 - `ui/components` contains reusable icons, charts, headers and rows.
 - `ui/theme`, `ui/format` and `ui/util` contain design tokens, display formatting and Android settings helpers.
 - `ui/DaylensApp.kt` connects screens to the view model and owns navigation.
-- `android-app/app/src/test` covers session reconstruction, calendar boundaries, daylight-saving transitions and totals.
+- `android/app/src/test` covers session reconstruction, calendar boundaries, daylight-saving transitions and totals.
 
-The other Android packages listed above are under `android-app/app/src/main/java/com/example/daylens/`.
+The other Android packages listed above are under `android/app/src/main/java/com/example/daylens/`.

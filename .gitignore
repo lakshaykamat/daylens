@@ -9,9 +9,9 @@
 **/.idea/assetWizardSettings.xml
 .DS_Store
 /build
-android-app/build/
-android-app/app/build/
-android-app/.kotlin/
+android/build/
+android/app/build/
+android/.kotlin/
 /captures
 .externalNativeBuild
 .cxx
@@ -22,3 +22,8 @@ server/node_modules/
 server/dist/
 .env
 .idea
+
+# Android release signing credentials must remain local.
+android/keystore/
+*.jks
+*.keystore
