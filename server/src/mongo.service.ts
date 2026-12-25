@@ -5,7 +5,7 @@ import type { uploadDocument } from './validation';
 
 type Upload = ReturnType<typeof uploadDocument>;
 type Stored<T> = T & { updatedAt: Date };
-type StoredDevice = Stored<Upload['device']> & { leaderboardVisible?: boolean };
+type StoredDevice = Stored<Upload['device']>;
 type StoredSettings = Stored<Upload['settings']>;
 type StoredDay = Stored<Upload['days'][number]>;
 type DateRange = { first: string; last: string };
@@ -39,11 +39,11 @@ export class MongoService implements OnModuleInit, OnModuleDestroy {
 
   async findLeaderboardData({ first, last }: DateRange) {
     const [devices, days] = await Promise.all([
-      this.devices.find<LeaderboardDevice>({ leaderboardVisible: { $ne: false } }, {
+      this.devices.find<LeaderboardDevice>({ leaderboardVisible: true }, {
         projection: { _id: 0, deviceId: 1, deviceName: 1, timeZone: 1 }
       }).toArray(),
       this.days.find<LeaderboardDay>({ day: { $gte: first, $lte: last } }, {
-        projection: { _id: 0, deviceId: 1, day: 1, screen: 1, apps: 1 }
+        projection: { _id: 0, deviceId: 1, day: 1, screen: 1 }
       }).toArray()
     ]);
     return { devices, days };
@@ -58,7 +58,7 @@ export class MongoService implements OnModuleInit, OnModuleDestroy {
     const upsert = { upsert: true };
     await this.devices.replaceOne(
       { deviceId: data.device.deviceId },
-      { ...data.device, updatedAt, leaderboardVisible: true },
+      { ...data.device, updatedAt },
       upsert
     );
     await this.settings.replaceOne(

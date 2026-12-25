@@ -68,7 +68,8 @@ function readDevice(id: string, value: unknown) {
     androidVersion: readText(device.androidVersion),
     androidSdk: readNumber(device.androidSdk),
     timeZone: readText(device.timeZone),
-    appVersion: readText(device.appVersion)
+    appVersion: readText(device.appVersion),
+    leaderboardVisible: device.leaderboardVisible === undefined ? false : readBoolean(device.leaderboardVisible)
   };
 }
 

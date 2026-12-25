@@ -31,7 +31,7 @@ test('uploads and deletes days and serves authenticated leaderboard rankings', a
   const url = `http://127.0.0.1:${port}/v1/devices/install_test/sync`;
   const upload = {
     device: { deviceName: 'Phone', manufacturer: 'Google', brand: 'google', model: 'Pixel',
-      androidVersion: '16', androidSdk: 36, timeZone: 'UTC', appVersion: '1.0' },
+      androidVersion: '16', androidSdk: 36, timeZone: 'UTC', appVersion: '1.0', leaderboardVisible: true },
     settings: { theme: 'SYSTEM', historyStart: 0, lastSync: 123, appRules: [] },
     days: [{ day: '2024-01-01', apps: [], screen: [{ start: 100, end: 300 }], unlocks: [], deleted: false }]
   };
@@ -60,7 +60,16 @@ test('uploads and deletes days and serves authenticated leaderboard rankings', a
   assert.equal((await fetch(board + '?period=month', { headers: auth })).status, 400);
   const ranking = await (await fetch(board + '?period=today', { headers: auth })).json();
   assert.equal(ranking.entries[0].screenTime, 400);
-  assert.equal(ranking.entries[0].topApps[0].packageName, 'com.example.app');
+  assert.deepEqual(Object.keys(ranking.entries[0]).sort(), ['deviceId', 'deviceName', 'rank', 'screenTime']);
+  const hide = `http://127.0.0.1:${port}/v1/devices/install_test/leaderboard/hide`;
+  assert.equal((await fetch(hide, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(hide, { method: 'POST', headers: auth })).status, 201);
+  const hiddenRanking = await (await fetch(board + '?period=today', { headers: auth })).json();
+  assert.deepEqual(hiddenRanking.entries, []);
+  assert.equal(await days.countDocuments(), 2);
+  assert.equal((await post({ ...upload, days: [] })).status, 201);
+  const restoredRanking = await (await fetch(board + '?period=today', { headers: auth })).json();
+  assert.equal(restoredRanking.entries[0].screenTime, 400);
   assert.equal((await post({ ...upload, days: [{ day: '2024-01-01', apps: [], screen: [],
     unlocks: [], deleted: true }] })).status, 201);
   assert.equal(await days.countDocuments(), 1);

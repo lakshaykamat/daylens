@@ -15,14 +15,12 @@ export type LeaderboardDay = {
   deviceId: string;
   day: string;
   screen: Interval[];
-  apps: (Interval & { packageName: string })[];
 };
 
 type DeviceSummary = {
   deviceId: string;
   deviceName: string;
   screenTime: number;
-  topApps: { packageName: string; duration: number }[];
 };
 
 export type LeaderboardEntry = DeviceSummary & { rank: number };
@@ -74,21 +72,6 @@ function duration(intervals: Interval[]): number {
   return intervals.reduce((total, interval) => total + interval.end - interval.start, 0);
 }
 
-function topApps(days: LeaderboardDay[]): DeviceSummary['topApps'] {
-  const durations = new Map<string, number>();
-  for (const day of days) {
-    for (const app of day.apps) {
-      const total = durations.get(app.packageName) ?? 0;
-      durations.set(app.packageName, total + app.end - app.start);
-    }
-  }
-
-  return [...durations]
-    .sort(([nameA, timeA], [nameB, timeB]) => timeB - timeA || nameA.localeCompare(nameB))
-    .slice(0, 3)
-    .map(([packageName, appDuration]) => ({ packageName, duration: appDuration }));
-}
-
 function summarizeDevice(
   device: LeaderboardDevice,
   days: LeaderboardDay[],
@@ -104,8 +87,7 @@ function summarizeDevice(
   return {
     deviceId: device.deviceId,
     deviceName: device.deviceName,
-    screenTime,
-    topApps: topApps(matchingDays)
+    screenTime
   };
 }
 

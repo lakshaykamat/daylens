@@ -20,6 +20,16 @@ test('validates a complete upload', () => {
   assert.equal(result.settings.settings.theme, 'SYSTEM');
   assert.equal(result.days[0].apps[0].start, 100);
   assert.equal(result.days[0].unlocks[0].time, 100);
+  assert.equal(result.device.leaderboardVisible, false);
+});
+
+test('requires an explicit visibility flag for leaderboard participation', () => {
+  const device = { ...upload.device, leaderboardVisible: true };
+  assert.equal(uploadDocument('install_abc', { ...upload, device }).device.leaderboardVisible, true);
+  assert.throws(() => uploadDocument('install_abc', {
+    ...upload,
+    device: { ...device, leaderboardVisible: 'true' }
+  }), BadRequestException);
 });
 
 test('rejects invalid dates, intervals, duplicate days and nonempty deletions', () => {
