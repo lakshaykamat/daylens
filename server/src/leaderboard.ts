@@ -111,7 +111,7 @@ export function rankDevices(
   }
 
   summaries.sort((a, b) =>
-    b.screenTime - a.screenTime ||
+    a.screenTime - b.screenTime ||
     a.deviceName.localeCompare(b.deviceName) ||
     a.deviceId.localeCompare(b.deviceId)
   );

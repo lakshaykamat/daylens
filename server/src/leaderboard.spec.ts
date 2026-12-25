@@ -33,9 +33,9 @@ test('ranks by device-local screen time', () => {
   ];
   const now = new Date('2026-12-26T01:00:00Z');
   const today = rankDevices(devices, days, 'today', now);
-  assert.deepEqual(today.map(e => [e.deviceId, e.rank, e.screenTime]), [['b', 1, 120], ['a', 2, 100], ['c', 2, 100]]);
+  assert.deepEqual(today.map(e => [e.deviceId, e.rank, e.screenTime]), [['a', 1, 100], ['c', 1, 100], ['b', 3, 120]]);
   const week = rankDevices(devices, days, 'week', now);
-  assert.deepEqual(week.map(e => [e.deviceId, e.screenTime]), [['b', 160], ['a', 150], ['c', 100]]);
+  assert.deepEqual(week.map(e => [e.deviceId, e.screenTime]), [['c', 100], ['a', 150], ['b', 160]]);
 });
 
 test('combines screen time across the week and falls back to UTC for invalid time zones', () => {
