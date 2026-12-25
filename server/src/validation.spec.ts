@@ -2,49 +2,59 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BadRequestException, UnauthorizedException, ExecutionContext } from '@nestjs/common';
 import { AuthGuard } from './auth.guard';
-import { deviceDocument, settingsDocument, usageDocument } from './validation';
+import { MongoService } from './mongo.service';
+import { uploadDocument } from './validation';
 
-const day = {
-  revision: 1,
-  apps: [{ packageName: 'com.example.app', start: 100, end: 200, beginsSession: true }],
-  screen: [{ start: 100, end: 300 }],
-  unlocks: [{ time: 100 }],
-  deleted: false
+const upload = {
+  device: { deviceName: 'Phone', manufacturer: 'Google', brand: 'google', model: 'Pixel',
+    androidVersion: '16', androidSdk: 36, timeZone: 'UTC', appVersion: '1.0' },
+  settings: { theme: 'SYSTEM', historyStart: 0, lastSync: 123,
+    appRules: [{ packageName: 'com.example.app', category: null }] },
+  days: [{ day: '2024-01-01', apps: [{ packageName: 'com.example.app', start: 100, end: 200, beginsSession: true }],
+    screen: [{ start: 100, end: 300 }], unlocks: [{ time: 100 }], deleted: false }]
 };
 
-test('preserves individual usage records and rejects invalid intervals', () => {
-  const document = usageDocument('install_abc', '2024-01-01', day);
-  assert.equal(document.apps[0].start, 100);
-  assert.equal(document.unlocks[0].time, 100);
-  assert.throws(() => usageDocument('install_abc', '2024-02-31', day), BadRequestException);
-  assert.throws(() => usageDocument('install_abc', '2024-01-01',
-    { ...day, screen: [{ start: 200, end: 100 }] }), BadRequestException);
-  assert.throws(() => usageDocument('install_abc', '2024-01-01',
-    { ...day, deleted: true }), BadRequestException);
-  assert.throws(() => usageDocument('../other', '2024-01-01', day), BadRequestException);
+test('validates a complete upload', () => {
+  const result = uploadDocument('install_abc', upload);
+  assert.equal(result.device.deviceId, 'install_abc');
+  assert.equal(result.settings.settings.theme, 'SYSTEM');
+  assert.equal(result.days[0].apps[0].start, 100);
+  assert.equal(result.days[0].unlocks[0].time, 100);
 });
 
-test('validates settings and nullable rules', () => {
-  const input = {
-    settingsRevision: 2,
-    settings: { theme: 'SYSTEM', reminders: true, historyStart: 0, lastSync: 0 },
-    appRules: [{ packageName: 'com.example.app', category: null, limitMinutes: 60, notifiedDay: null }]
-  };
-  assert.equal(settingsDocument('install_abc', input).appRules[0].limitMinutes, 60);
-  assert.throws(() => settingsDocument('install_abc', {
-    ...input, appRules: [{ ...input.appRules[0], limitMinutes: -1 }]
-  }), BadRequestException);
+test('rejects invalid dates, intervals, duplicate days and nonempty deletions', () => {
+  const day = upload.days[0];
+  for (const days of [
+    [{ ...day, day: '2024-02-31' }],
+    [{ ...day, screen: [{ start: 300, end: 100 }] }],
+    [{ ...day, deleted: true }],
+    [day, day]
+  ]) assert.throws(() => uploadDocument('install_abc', { ...upload, days }), BadRequestException);
+  assert.throws(() => uploadDocument('../other', upload), BadRequestException);
+  assert.throws(() => uploadDocument('install_abc', { ...upload, settings: { ...upload.settings, theme: 'OTHER' } }),
+    BadRequestException);
 });
 
-test('stores only hardware and system metadata in devices', () => {
-  const device = deviceDocument('install_abc', {
-    deviceName: 'My phone', manufacturer: 'Google', brand: 'google', model: 'Pixel',
-    androidVersion: '16', androidSdk: 36, timeZone: 'UTC', appVersion: '1.0',
-    revision: 1, settings: {}, appRules: []
+test('accepts empty day deletions and settings-only uploads', () => {
+  const deletion = { day: '2024-01-01', apps: [], screen: [], unlocks: [], deleted: true };
+  assert.equal(uploadDocument('install_abc', { ...upload, days: [deletion] }).days[0].deleted, true);
+  assert.equal(uploadDocument('install_abc', { ...upload, days: [] }).days.length, 0);
+});
+
+test('writes the submitted documents and deletes cleared days', async () => {
+  const calls: { operation: string; data: unknown }[] = [];
+  const service = new MongoService();
+  Object.assign(service, {
+    devices: { replaceOne: async (...data: unknown[]) => { calls.push({ operation: 'device', data }); } },
+    settings: { replaceOne: async (...data: unknown[]) => { calls.push({ operation: 'settings', data }); } },
+    days: { bulkWrite: async (data: unknown) => { calls.push({ operation: 'days', data }); } }
   });
-  assert.equal(device.model, 'Pixel');
-  assert.equal('settings' in device, false);
-  assert.equal('appRules' in device, false);
+  const deletion = { day: '2024-01-02', apps: [], screen: [], unlocks: [], deleted: true };
+  await service.upload(uploadDocument('install_abc', { ...upload, days: [...upload.days, deletion] }));
+  assert.deepEqual(calls.map(call => call.operation), ['device', 'settings', 'days']);
+  const operations = calls[2].data as { replaceOne?: unknown; deleteOne?: unknown }[];
+  assert.ok(operations[0].replaceOne);
+  assert.deepEqual(operations[1].deleteOne, { filter: { deviceId: 'install_abc', day: '2024-01-02' } });
 });
 
 test('requires the configured bearer token', () => {
@@ -53,7 +63,7 @@ test('requires the configured bearer token', () => {
   try {
     const guard = new AuthGuard();
     const context = (authorization?: string) => ({
-      switchToHttp: () => ({ getRequest: () => ({ headers: { authorization }, params: { deviceId: 'install_abc' } }) })
+      switchToHttp: () => ({ getRequest: () => ({ headers: { authorization } }) })
     }) as unknown as ExecutionContext;
     assert.equal(guard.canActivate(context('Bearer ' + 'a'.repeat(32))), true);
     assert.throws(() => guard.canActivate(context()), UnauthorizedException);

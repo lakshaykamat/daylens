@@ -1,52 +1,47 @@
 import { BadRequestException } from '@nestjs/common';
 
-function check(value: unknown, message: string): asserts value {
-  if (!value) throw new BadRequestException(message);
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new BadRequestException(message);
 }
+
 function object(value: unknown): Record<string, unknown> {
   check(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected an object');
   return value as Record<string, unknown>;
 }
-function number(value: unknown, max = Number.MAX_SAFE_INTEGER): number {
-  check(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max, 'Invalid number');
+
+function text(value: unknown): string {
+  check(typeof value === 'string' && value.length > 0 && value.length <= 255, 'Invalid string');
   return value;
 }
-function revision(value: unknown): number {
-  const result = number(value);
-  check(result > 0, 'Revision must be positive');
-  return result;
-}
-function string(value: unknown, max = 255): string {
-  check(typeof value === 'string' && value.length > 0 && value.length <= max, 'Invalid string');
+
+function number(value: unknown): number {
+  check(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0, 'Invalid number');
   return value;
 }
-function day(value: unknown): string {
-  const result = string(value, 10);
-  check(/^\d{4}-\d{2}-\d{2}$/.test(result) &&
-    !Number.isNaN(Date.parse(result)) && new Date(result).toISOString().slice(0, 10) === result, 'Invalid day');
-  return result;
-}
-function bool(value: unknown): boolean {
+
+function boolean(value: unknown): boolean {
   check(typeof value === 'boolean', 'Invalid boolean');
   return value;
 }
-function list(value: unknown): unknown[] {
-  check(Array.isArray(value) && value.length <= 100000, 'Invalid list');
+
+function list(value: unknown, limit = 100000): unknown[] {
+  check(Array.isArray(value) && value.length <= limit, 'Invalid list');
   return value;
 }
-function nullableString(value: unknown): string | null {
-  return value === null ? null : string(value);
+
+function packageName(value: unknown): string {
+  const name = text(value);
+  check(/^[a-zA-Z0-9_.]+$/.test(name), 'Invalid package name');
+  return name;
 }
-function pkg(value: unknown): string {
-  const result = string(value);
-  check(/^[a-zA-Z0-9_.]+$/.test(result), 'Invalid package name');
-  return result;
+
+function day(value: unknown): string {
+  const date = text(value);
+  check(/^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0, 10) === date, 'Invalid day');
+  return date;
 }
-export function deviceId(value: unknown): string {
-  const result = string(value, 64);
-  check(/^[a-zA-Z0-9_-]+$/.test(result), 'Invalid device ID');
-  return result;
-}
+
 function interval(value: unknown) {
   const row = object(value);
   const start = number(row.start);
@@ -54,47 +49,40 @@ function interval(value: unknown) {
   check(end > start, 'Invalid interval');
   return { start, end };
 }
-export function usageDocument(id: string, date: string, input: unknown) {
-  const body = object(input);
-  const apps = list(body.apps).map(value => {
-    const row = object(value);
-    return { packageName: pkg(row.packageName), ...interval(row), beginsSession: bool(row.beginsSession) };
-  });
-  const screen = list(body.screen).map(interval);
-  const unlocks = list(body.unlocks).map(value => ({ time: number(object(value).time) }));
-  const deleted = bool(body.deleted);
-  check(!deleted || (!apps.length && !screen.length && !unlocks.length), 'Deleted days must be empty');
-  return { deviceId: deviceId(id), day: day(date), revision: revision(body.revision), apps, screen, unlocks, deleted };
-}
-export function deviceDocument(id: string, input: unknown) {
-  const body = object(input);
-  return {
-    deviceId: deviceId(id), deviceName: string(body.deviceName), manufacturer: string(body.manufacturer),
-    brand: string(body.brand), model: string(body.model), androidVersion: string(body.androidVersion),
-    androidSdk: number(body.androidSdk, 1000), timeZone: string(body.timeZone),
-    appVersion: string(body.appVersion), revision: revision(body.revision)
-  };
-}
 
-export function settingsDocument(id: string, input: unknown) {
+export function uploadDocument(id: string, input: unknown) {
+  check(/^[a-zA-Z0-9_-]{1,64}$/.test(id), 'Invalid device ID');
   const body = object(input);
+  const device = object(body.device);
   const settings = object(body.settings);
-  const theme = string(settings.theme);
+  const theme = text(settings.theme);
   check(['SYSTEM', 'LIGHT', 'DARK'].includes(theme), 'Invalid theme');
-  const appRules = list(body.appRules).map(value => {
-    const row = object(value);
-    const limit = row.limitMinutes === null ? null : number(row.limitMinutes, 1440);
-    check(limit === null || limit > 0, 'Invalid limit');
-    return {
-      packageName: pkg(row.packageName), category: nullableString(row.category),
-      limitMinutes: limit, notifiedDay: row.notifiedDay === null ? null : day(row.notifiedDay)
-    };
+  const appRules = list(settings.appRules).map(value => {
+    const rule = object(value);
+    return { packageName: packageName(rule.packageName), category: rule.category === null ? null : text(rule.category) };
   });
+  const days = list(body.days, 31).map(value => {
+    const row = object(value);
+    const apps = list(row.apps).map(value => {
+      const app = object(value);
+      return { packageName: packageName(app.packageName), ...interval(app), beginsSession: boolean(app.beginsSession) };
+    });
+    const screen = list(row.screen).map(interval);
+    const unlocks = list(row.unlocks).map(value => ({ time: number(object(value).time) }));
+    const deleted = boolean(row.deleted);
+    check(!deleted || (!apps.length && !screen.length && !unlocks.length), 'Deleted days must be empty');
+    return { deviceId: id, day: day(row.day), apps, screen, unlocks, deleted };
+  });
+  check(new Set(days.map(row => row.day)).size === days.length, 'Duplicate day');
   return {
-    deviceId: deviceId(id), settingsRevision: revision(body.settingsRevision),
-    settings: {
-      theme, reminders: bool(settings.reminders), historyStart: number(settings.historyStart),
-      lastSync: number(settings.lastSync)
-    }, appRules
+    device: {
+      deviceId: id, deviceName: text(device.deviceName), manufacturer: text(device.manufacturer),
+      brand: text(device.brand), model: text(device.model), androidVersion: text(device.androidVersion),
+      androidSdk: number(device.androidSdk), timeZone: text(device.timeZone), appVersion: text(device.appVersion)
+    },
+    settings: { deviceId: id, settings: {
+      theme, historyStart: number(settings.historyStart), lastSync: number(settings.lastSync)
+    }, appRules },
+    days
   };
 }
