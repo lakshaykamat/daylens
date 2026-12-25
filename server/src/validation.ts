@@ -114,8 +114,13 @@ function readUsageDay(id: string, value: unknown) {
   return { deviceId: id, day: readDay(row.day), apps, screen, unlocks, deleted };
 }
 
-export function uploadDocument(id: string, input: unknown) {
+export function validateDeviceId(id: string) {
   requireValid(/^[a-zA-Z0-9_-]{1,64}$/.test(id), 'Invalid device ID');
+  return id;
+}
+
+export function uploadDocument(id: string, input: unknown) {
+  validateDeviceId(id);
   const body = readObject(input);
   const device = readDevice(id, body.device);
   const settings = readSettings(id, body.settings);
