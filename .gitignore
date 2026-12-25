@@ -27,3 +27,7 @@ server/dist/
 android/keystore/
 *.jks
 *.keystore
+
+# Old local landing page build outputs.
+/landing-page/dist/
+/landing-page/downloads/

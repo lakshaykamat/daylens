@@ -5,7 +5,7 @@ Daylens is a local, privacy-first Android screen-time tracker built with Kotlin,
 ## Repository layout
 
 - `android/` contains the Android project, Gradle wrapper and app source.
-- `landing-page/` is reserved for the landing page.
+- `landing-page/index.html` is the standalone landing page. Open it directly in a browser.
 - `server/` contains the NestJS API and MongoDB integration.
 
 ## Build and test
