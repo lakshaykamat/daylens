@@ -1,88 +1,126 @@
 import { BadRequestException } from '@nestjs/common';
 
-function check(condition: unknown, message: string): asserts condition {
+const MAX_LIST_ITEMS = 100_000;
+const MAX_DAYS_PER_UPLOAD = 31;
+
+function requireValid(condition: unknown, message: string): asserts condition {
   if (!condition) throw new BadRequestException(message);
 }
 
-function object(value: unknown): Record<string, unknown> {
-  check(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected an object');
+function readObject(value: unknown): Record<string, unknown> {
+  requireValid(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected an object');
   return value as Record<string, unknown>;
 }
 
-function text(value: unknown): string {
-  check(typeof value === 'string' && value.length > 0 && value.length <= 255, 'Invalid string');
+function readText(value: unknown): string {
+  requireValid(typeof value === 'string' && value.length > 0 && value.length <= 255, 'Invalid string');
   return value;
 }
 
-function number(value: unknown): number {
-  check(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0, 'Invalid number');
+function readNumber(value: unknown): number {
+  requireValid(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0, 'Invalid number');
   return value;
 }
 
-function boolean(value: unknown): boolean {
-  check(typeof value === 'boolean', 'Invalid boolean');
+function readBoolean(value: unknown): boolean {
+  requireValid(typeof value === 'boolean', 'Invalid boolean');
   return value;
 }
 
-function list(value: unknown, limit = 100000): unknown[] {
-  check(Array.isArray(value) && value.length <= limit, 'Invalid list');
+function readList(value: unknown, limit = MAX_LIST_ITEMS): unknown[] {
+  requireValid(Array.isArray(value) && value.length <= limit, 'Invalid list');
   return value;
 }
 
-function packageName(value: unknown): string {
-  const name = text(value);
-  check(/^[a-zA-Z0-9_.]+$/.test(name), 'Invalid package name');
+function readPackageName(value: unknown): string {
+  const name = readText(value);
+  requireValid(/^[a-zA-Z0-9_.]+$/.test(name), 'Invalid package name');
   return name;
 }
 
-function day(value: unknown): string {
-  const date = text(value);
-  check(/^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) &&
-    new Date(date).toISOString().slice(0, 10) === date, 'Invalid day');
+function readDay(value: unknown): string {
+  const date = readText(value);
+  requireValid(
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      !Number.isNaN(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0, 10) === date,
+    'Invalid day'
+  );
   return date;
 }
 
-function interval(value: unknown) {
-  const row = object(value);
-  const start = number(row.start);
-  const end = number(row.end);
-  check(end > start, 'Invalid interval');
+function readInterval(value: unknown) {
+  const row = readObject(value);
+  const start = readNumber(row.start);
+  const end = readNumber(row.end);
+  requireValid(end > start, 'Invalid interval');
   return { start, end };
 }
 
-export function uploadDocument(id: string, input: unknown) {
-  check(/^[a-zA-Z0-9_-]{1,64}$/.test(id), 'Invalid device ID');
-  const body = object(input);
-  const device = object(body.device);
-  const settings = object(body.settings);
-  const theme = text(settings.theme);
-  check(['SYSTEM', 'LIGHT', 'DARK'].includes(theme), 'Invalid theme');
-  const appRules = list(settings.appRules).map(value => {
-    const rule = object(value);
-    return { packageName: packageName(rule.packageName), category: rule.category === null ? null : text(rule.category) };
-  });
-  const days = list(body.days, 31).map(value => {
-    const row = object(value);
-    const apps = list(row.apps).map(value => {
-      const app = object(value);
-      return { packageName: packageName(app.packageName), ...interval(app), beginsSession: boolean(app.beginsSession) };
-    });
-    const screen = list(row.screen).map(interval);
-    const unlocks = list(row.unlocks).map(value => ({ time: number(object(value).time) }));
-    const deleted = boolean(row.deleted);
-    check(!deleted || (!apps.length && !screen.length && !unlocks.length), 'Deleted days must be empty');
-    return { deviceId: id, day: day(row.day), apps, screen, unlocks, deleted };
-  });
-  check(new Set(days.map(row => row.day)).size === days.length, 'Duplicate day');
+function readDevice(id: string, value: unknown) {
+  const device = readObject(value);
   return {
-    device: {
-      deviceId: id, deviceName: text(device.deviceName), manufacturer: text(device.manufacturer),
-      brand: text(device.brand), model: text(device.model), androidVersion: text(device.androidVersion),
-      androidSdk: number(device.androidSdk), timeZone: text(device.timeZone), appVersion: text(device.appVersion)
-    },
-    settings: { deviceId: id, settings: {
-      theme, historyStart: number(settings.historyStart), lastSync: number(settings.lastSync)
-    }, appRules },
-    days
+    deviceId: id,
+    deviceName: readText(device.deviceName),
+    manufacturer: readText(device.manufacturer),
+    brand: readText(device.brand),
+    model: readText(device.model),
+    androidVersion: readText(device.androidVersion),
+    androidSdk: readNumber(device.androidSdk),
+    timeZone: readText(device.timeZone),
+    appVersion: readText(device.appVersion)
   };
+}
+
+function readSettings(id: string, value: unknown) {
+  const settings = readObject(value);
+  const theme = readText(settings.theme);
+  requireValid(['SYSTEM', 'LIGHT', 'DARK'].includes(theme), 'Invalid theme');
+
+  const appRules = readList(settings.appRules).map(value => {
+    const rule = readObject(value);
+    return {
+      packageName: readPackageName(rule.packageName),
+      category: rule.category === null ? null : readText(rule.category)
+    };
+  });
+
+  return {
+    deviceId: id,
+    settings: {
+      theme,
+      historyStart: readNumber(settings.historyStart),
+      lastSync: readNumber(settings.lastSync)
+    },
+    appRules
+  };
+}
+
+function readUsageDay(id: string, value: unknown) {
+  const row = readObject(value);
+  const apps = readList(row.apps).map(value => {
+    const app = readObject(value);
+    return {
+      packageName: readPackageName(app.packageName),
+      ...readInterval(app),
+      beginsSession: readBoolean(app.beginsSession)
+    };
+  });
+  const screen = readList(row.screen).map(readInterval);
+  const unlocks = readList(row.unlocks).map(value => ({ time: readNumber(readObject(value).time) }));
+  const deleted = readBoolean(row.deleted);
+  requireValid(!deleted || (!apps.length && !screen.length && !unlocks.length), 'Deleted days must be empty');
+
+  return { deviceId: id, day: readDay(row.day), apps, screen, unlocks, deleted };
+}
+
+export function uploadDocument(id: string, input: unknown) {
+  requireValid(/^[a-zA-Z0-9_-]{1,64}$/.test(id), 'Invalid device ID');
+  const body = readObject(input);
+  const device = readDevice(id, body.device);
+  const settings = readSettings(id, body.settings);
+  const days = readList(body.days, MAX_DAYS_PER_UPLOAD).map(value => readUsageDay(id, value));
+  requireValid(new Set(days.map(row => row.day)).size === days.length, 'Duplicate day');
+
+  return { device, settings, days };
 }

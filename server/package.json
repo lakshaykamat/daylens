@@ -6,7 +6,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "node --env-file-if-exists=.env --watch -r ts-node/register src/main.ts",
-    "test": "npm run build && node --test dist/validation.spec.js",
+    "test": "npm run build && node --test dist/validation.spec.js dist/leaderboard.spec.js",
     "test:integration": "npm run build && node --test test/integration.cjs"
   },
   "dependencies": {

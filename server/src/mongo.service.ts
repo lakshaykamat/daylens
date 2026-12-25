@@ -1,29 +1,35 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Collection, MongoClient } from 'mongodb';
-import { uploadDocument } from './validation';
+import type { LeaderboardDay, LeaderboardDevice } from './leaderboard';
+import type { uploadDocument } from './validation';
 
 type Upload = ReturnType<typeof uploadDocument>;
-type Stored = { deviceId: string; day?: string; updatedAt: Date };
+type Stored<T> = T & { updatedAt: Date };
+type StoredDevice = Stored<Upload['device']>;
+type StoredSettings = Stored<Upload['settings']>;
+type StoredDay = Stored<Upload['days'][number]>;
+type DateRange = { first: string; last: string };
 
 @Injectable()
 export class MongoService implements OnModuleInit, OnModuleDestroy {
   private client!: MongoClient;
-  private devices!: Collection<Stored>;
-  private settings!: Collection<Stored>;
-  private days!: Collection<Stored>;
+  private devices!: Collection<StoredDevice>;
+  private settings!: Collection<StoredSettings>;
+  private days!: Collection<StoredDay>;
 
   async onModuleInit() {
     if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
     this.client = new MongoClient(process.env.MONGODB_URI);
     await this.client.connect();
     const db = this.client.db(process.env.MONGODB_DB || 'daylens');
-    this.devices = db.collection<Stored>('devices');
-    this.settings = db.collection<Stored>('app_settings');
-    this.days = db.collection<Stored>('usage_days');
+    this.devices = db.collection<StoredDevice>('devices');
+    this.settings = db.collection<StoredSettings>('app_settings');
+    this.days = db.collection<StoredDay>('usage_days');
     await Promise.all([
       this.devices.createIndex({ deviceId: 1 }, { unique: true }),
       this.settings.createIndex({ deviceId: 1 }, { unique: true }),
-      this.days.createIndex({ deviceId: 1, day: 1 }, { unique: true })
+      this.days.createIndex({ deviceId: 1, day: 1 }, { unique: true }),
+      this.days.createIndex({ day: 1 })
     ]);
   }
 
@@ -31,17 +37,38 @@ export class MongoService implements OnModuleInit, OnModuleDestroy {
     await this.client?.close();
   }
 
+  async findLeaderboardData({ first, last }: DateRange) {
+    const [devices, days] = await Promise.all([
+      this.devices.find<LeaderboardDevice>({}, {
+        projection: { _id: 0, deviceId: 1, deviceName: 1, timeZone: 1 }
+      }).toArray(),
+      this.days.find<LeaderboardDay>({ day: { $gte: first, $lte: last } }, {
+        projection: { _id: 0, deviceId: 1, day: 1, screen: 1, apps: 1 }
+      }).toArray()
+    ]);
+    return { devices, days };
+  }
+
   async upload(data: Upload) {
     const updatedAt = new Date();
-    await this.devices.replaceOne({ deviceId: data.device.deviceId }, { ...data.device, updatedAt }, { upsert: true });
-    await this.settings.replaceOne({ deviceId: data.settings.deviceId }, { ...data.settings, updatedAt }, { upsert: true });
-    if (data.days.length) {
-      await this.days.bulkWrite(data.days.map(row => {
-        const filter = { deviceId: row.deviceId, day: row.day };
-        return row.deleted
-          ? { deleteOne: { filter } }
-          : { replaceOne: { filter, replacement: { ...row, updatedAt }, upsert: true } };
-      }));
-    }
+    const upsert = { upsert: true };
+    await this.devices.replaceOne(
+      { deviceId: data.device.deviceId },
+      { ...data.device, updatedAt },
+      upsert
+    );
+    await this.settings.replaceOne(
+      { deviceId: data.settings.deviceId },
+      { ...data.settings, updatedAt },
+      upsert
+    );
+    if (!data.days.length) return;
+
+    await this.days.bulkWrite(data.days.map(row => {
+      const filter = { deviceId: row.deviceId, day: row.day };
+      return row.deleted
+        ? { deleteOne: { filter } }
+        : { replaceOne: { filter, replacement: { ...row, updatedAt }, upsert: true } };
+    }));
   }
 }

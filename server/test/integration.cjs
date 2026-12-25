@@ -18,7 +18,7 @@ after(async () => {
   try { await client.db(database).dropDatabase(); } finally { await client.close(); }
 });
 
-test('uploads, replaces and deletes days through one endpoint', async () => {
+test('uploads and deletes days and serves authenticated leaderboard rankings', async () => {
   await client.connect();
   const listener = createServer();
   await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
@@ -51,7 +51,20 @@ test('uploads, replaces and deletes days through one endpoint', async () => {
   const days = client.db(database).collection('usage_days');
   assert.equal(await days.countDocuments(), 1);
   assert.equal((await days.findOne({ deviceId: 'install_test' })).screen[0].end, 300);
+  const today = new Date().toISOString().slice(0, 10);
+  assert.equal((await post({ ...upload, days: [{ day: today, deleted: false, unlocks: [],
+    screen: [{ start: 100, end: 500 }], apps: [{ packageName: 'com.example.app', start: 100, end: 300, beginsSession: true }] }] })).status, 201);
+  const board = `http://127.0.0.1:${port}/v1/leaderboard`;
+  assert.equal((await fetch(board)).status, 401);
+  const auth = { authorization: 'Bearer ' + token };
+  assert.equal((await fetch(board + '?period=month', { headers: auth })).status, 400);
+  const ranking = await (await fetch(board + '?period=today', { headers: auth })).json();
+  assert.equal(ranking.entries[0].screenTime, 400);
+  assert.equal(ranking.entries[0].topApps[0].packageName, 'com.example.app');
   assert.equal((await post({ ...upload, days: [{ day: '2024-01-01', apps: [], screen: [],
+    unlocks: [], deleted: true }] })).status, 201);
+  assert.equal(await days.countDocuments(), 1);
+  assert.equal((await post({ ...upload, days: [{ day: today, apps: [], screen: [],
     unlocks: [], deleted: true }] })).status, 201);
   assert.equal(await days.countDocuments(), 0);
   assert.equal((await post({ ...upload, days: [{ ...upload.days[0], day: 'invalid' }] })).status, 400);

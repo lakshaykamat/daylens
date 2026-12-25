@@ -5,10 +5,12 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { AuthGuard } from './auth.guard';
 import { MongoService } from './mongo.service';
 import { UsageController } from './usage.controller';
+import { LeaderboardController } from './leaderboard.controller';
+import { LeaderboardService } from './leaderboard.service';
 
 @Module({
-  controllers: [UsageController],
-  providers: [MongoService, AuthGuard]
+  controllers: [UsageController, LeaderboardController],
+  providers: [MongoService, AuthGuard, LeaderboardService]
 })
 class AppModule {}
 
