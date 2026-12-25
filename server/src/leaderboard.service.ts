@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { LeaderboardPeriod, queryDateRange, rankDevices } from './leaderboard';
 import { MongoService } from './mongo.service';
 
@@ -6,7 +6,10 @@ import { MongoService } from './mongo.service';
 export class LeaderboardService {
   constructor(private readonly mongo: MongoService) {}
 
-  async getEntries(period: LeaderboardPeriod) {
+  async getEntries(period: LeaderboardPeriod, deviceId: string) {
+    if (!await this.mongo.canViewLeaderboard(deviceId)) {
+      throw new ForbiddenException('Cloud sync must be enabled for this device');
+    }
     const now = new Date();
     const range = queryDateRange(now, period);
     const { devices, days } = await this.mongo.findLeaderboardData(range);

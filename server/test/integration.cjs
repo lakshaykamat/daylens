@@ -57,18 +57,29 @@ test('uploads and deletes days and serves authenticated leaderboard rankings', a
   const board = `http://127.0.0.1:${port}/v1/leaderboard`;
   assert.equal((await fetch(board)).status, 401);
   const auth = { authorization: 'Bearer ' + token };
-  assert.equal((await fetch(board + '?period=month', { headers: auth })).status, 400);
-  const ranking = await (await fetch(board + '?period=today', { headers: auth })).json();
+  const getBoard = (deviceId, period = 'today') =>
+    fetch(`${board}?period=${period}&deviceId=${deviceId}`, { headers: auth });
+  assert.equal((await fetch(board, { headers: auth })).status, 400);
+  assert.equal((await getBoard('unknown')).status, 403);
+  assert.equal((await getBoard('install_test', 'month')).status, 400);
+  const observer = await fetch(`http://127.0.0.1:${port}/v1/devices/observer/sync`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ ...upload, days: [] })
+  });
+  assert.equal(observer.status, 201);
+  const ranking = await (await getBoard('install_test')).json();
   assert.equal(ranking.entries[0].screenTime, 400);
   assert.deepEqual(Object.keys(ranking.entries[0]).sort(), ['deviceId', 'deviceName', 'rank', 'screenTime']);
   const hide = `http://127.0.0.1:${port}/v1/devices/install_test/leaderboard/hide`;
   assert.equal((await fetch(hide, { method: 'POST' })).status, 401);
   assert.equal((await fetch(hide, { method: 'POST', headers: auth })).status, 201);
-  const hiddenRanking = await (await fetch(board + '?period=today', { headers: auth })).json();
+  assert.equal((await getBoard('install_test')).status, 403);
+  const hiddenRanking = await (await getBoard('observer')).json();
   assert.deepEqual(hiddenRanking.entries, []);
   assert.equal(await days.countDocuments(), 2);
   assert.equal((await post({ ...upload, days: [] })).status, 201);
-  const restoredRanking = await (await fetch(board + '?period=today', { headers: auth })).json();
+  const restoredRanking = await (await getBoard('install_test')).json();
   assert.equal(restoredRanking.entries[0].screenTime, 400);
   assert.equal((await post({ ...upload, days: [{ day: '2024-01-01', apps: [], screen: [],
     unlocks: [], deleted: true }] })).status, 201);

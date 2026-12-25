@@ -49,6 +49,14 @@ export class MongoService implements OnModuleInit, OnModuleDestroy {
     return { devices, days };
   }
 
+  async canViewLeaderboard(deviceId: string): Promise<boolean> {
+    const device = await this.devices.findOne(
+      { deviceId, leaderboardVisible: true },
+      { projection: { _id: 1 } }
+    );
+    return device !== null;
+  }
+
   async hideFromLeaderboard(deviceId: string) {
     await this.devices.updateOne({ deviceId }, { $set: { leaderboardVisible: false } });
   }
