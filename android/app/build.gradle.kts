@@ -30,8 +30,8 @@ android {
         applicationId = "com.daylens.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
         buildConfigField("String", "CLOUD_API_URL", buildString(cloudConfig("DAYLENS_API_URL", "daylens.apiUrl")))
         buildConfigField("String", "CLOUD_API_TOKEN", buildString(cloudConfig("DAYLENS_API_TOKEN", "daylens.apiToken")))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

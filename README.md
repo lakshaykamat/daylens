@@ -31,6 +31,8 @@ With the signing files present, build the public APK from `android/` using the f
 
 This produces `app/build/outputs/apk/release/app-release.apk` without cloud credentials. Publish it on the GitHub release as `daylens-android.apk` to keep the landing page download links working. Increment `versionCode` and update `versionName` in `android/app/build.gradle.kts` for subsequent releases.
 
+To build the cloud-enabled APK, configure `daylens.apiUrl` and `daylens.apiToken` in the ignored `android/local.properties` file, then run `.\gradlew.bat :app:assembleRelease` from `android/` without the public-release flag. The token is embedded in the APK and can be extracted. The shared token grants access to the API across devices. Use scoped authentication before distributing to untrusted users.
+
 ## Using Daylens
 
 1. Open Daylens and enable Usage Access in Android settings.
