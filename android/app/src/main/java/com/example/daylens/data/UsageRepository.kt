@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.UUID
 
 data class History(
     val apps: List<AppUsage> = emptyList(),
@@ -25,7 +26,7 @@ data class CloudDay(
     val screen: List<ScreenUsage> = emptyList(),
     val unlocks: List<Unlock> = emptyList()
 )
-data class CloudSnapshot(val history: History, val settings: Settings)
+data class CloudSnapshot(val pending: CloudPendingDay, val data: CloudDay)
 
 class UsageRepository(context: Context) {
     private val source = AndroidUsageSource(context.applicationContext)
@@ -37,22 +38,46 @@ class UsageRepository(context: Context) {
     }
     fun hasAccess() = source.hasAccess()
 
+    private suspend fun markDaysPending(days: Collection<String>) {
+        if (days.isEmpty()) return
+        val token = UUID.randomUUID().toString()
+        dao.markPending(days.map { CloudPendingDay(it, token) })
+    }
+
     private suspend fun purgeBeforeCutoff() {
         val cutoff = preferences.values.first().historyStart
-        if (cutoff > 0) db.withTransaction {
-            dao.removeAppsBefore(cutoff)
-            dao.removeScreenBefore(cutoff)
-            dao.removeUnlocksBefore(cutoff)
+        if (cutoff > 0 && preferences.needsHistoryPurge(cutoff)) {
+            db.withTransaction {
+                val days = dao.daysBefore(cutoff)
+                dao.removeAppsBefore(cutoff)
+                dao.removeScreenBefore(cutoff)
+                dao.removeUnlocksBefore(cutoff)
+                markDaysPending(days)
+            }
+            preferences.historyPurged(cutoff)
         }
     }
 
-    suspend fun cloudSnapshot(): CloudSnapshot = mutex.withLock {
+    suspend fun pendingCloudDays(): List<CloudPendingDay> {
         purgeBeforeCutoff()
-        db.withTransaction {
-            CloudSnapshot(History(dao.allApps(), dao.allScreen(), dao.allUnlocks(), dao.allRules()),
-                preferences.values.first())
-        }
+        return dao.pendingDays()
     }
+
+    suspend fun cloudBatch(pending: List<CloudPendingDay>): List<CloudSnapshot> = db.withTransaction {
+        if (pending.isEmpty()) return@withTransaction emptyList()
+        val days = pending.map { it.day }
+        val apps = dao.appsForDays(days).groupBy { it.day }
+        val screen = dao.screenForDays(days).groupBy { it.day }
+        val unlocks = dao.unlocksForDays(days).groupBy { it.day }
+        pending.map { CloudSnapshot(it, CloudDay(apps[it.day].orEmpty(), screen[it.day].orEmpty(), unlocks[it.day].orEmpty())) }
+    }
+
+    suspend fun acknowledgeCloudDays(days: List<CloudPendingDay>) = db.withTransaction {
+        days.forEach { dao.acknowledgeDay(it.day, it.token) }
+    }
+
+    suspend fun queueAllCloudDays() = db.withTransaction { dao.seedAllDays(UUID.randomUUID().toString()) }
+    suspend fun cloudRules() = dao.allRules()
 
     suspend fun setTheme(theme: ThemeMode) = mutex.withLock { preferences.theme(theme) }
 
@@ -91,6 +116,8 @@ class UsageRepository(context: Context) {
             if (!source.hasAccess()) return@withLock false
             val first = Instant.ofEpochMilli(from).atZone(zone).toLocalDate().toString()
             db.withTransaction {
+                val before = History(dao.appsInRange(first, today.toString()), dao.screenInRange(first, today.toString()),
+                    dao.unlocksInRange(first, today.toString()))
                 val guards = dao.guards(first, today.toString()).associate { it.day to it.preserveUntil }
                 val preservedApps = guards.flatMap { (day, until) ->
                     dao.dayApps(day).mapNotNull {
@@ -105,9 +132,6 @@ class UsageRepository(context: Context) {
                     }
                 }
                 val preservedUnlocks = guards.flatMap { (day, until) -> dao.dayUnlocks(day).filter { it.time < until } }
-                dao.deleteApps(first, today.toString())
-                dao.deleteScreen(first, today.toString())
-                dao.deleteUnlocks(first, today.toString())
                 val newApps = apps.mapNotNull {
                     val start = maxOf(it.start, guards[it.day] ?: 0)
                     if (it.end > start) it.copy(start = start, beginsSession = it.beginsSession && start == it.start) else null
@@ -117,9 +141,19 @@ class UsageRepository(context: Context) {
                     if (it.end > start) it.copy(start = start) else null
                 }
                 val newUnlocks = unlocks.filter { it.time >= (guards[it.day] ?: 0) }
-                dao.putApps(preservedApps + newApps)
-                dao.putScreen(preservedScreen + newScreen)
-                dao.putUnlocks(preservedUnlocks + newUnlocks)
+                val after = History(preservedApps + newApps, preservedScreen + newScreen, preservedUnlocks + newUnlocks)
+                val changed = changedUsageDays(before, after)
+                if (changed.isNotEmpty()) {
+                    changed.forEach { day ->
+                        dao.deleteApps(day, day)
+                        dao.deleteScreen(day, day)
+                        dao.deleteUnlocks(day, day)
+                    }
+                    dao.putApps(after.apps.filter { it.day in changed })
+                    dao.putScreen(after.screen.filter { it.day in changed })
+                    dao.putUnlocks(after.unlocks.filter { it.day in changed })
+                    markDaysPending(changed)
+                }
             }
             preferences.synced(now)
             true
@@ -131,4 +165,16 @@ class UsageRepository(context: Context) {
         dao.putRule(rule.copy(category = category))
     }
     companion object { private val mutex = Mutex() }
+}
+
+internal fun changedUsageDays(before: History, after: History): Set<String> {
+    fun <T> differences(old: List<T>, new: List<T>, day: (T) -> String): Set<String> {
+        val oldByDay = old.groupBy(day).mapValues { it.value.toSet() }
+        val newByDay = new.groupBy(day).mapValues { it.value.toSet() }
+        return (oldByDay.keys + newByDay.keys).filterTo(mutableSetOf()) {
+            oldByDay[it].orEmpty() != newByDay[it].orEmpty()
+        }
+    }
+    return differences(before.apps, after.apps) { it.day } +
+        differences(before.screen, after.screen) { it.day } + differences(before.unlocks, after.unlocks) { it.day }
 }

@@ -18,7 +18,9 @@ Daylens does not upload screen contents or screenshots, message contents, passwo
 
 ### Upload behavior
 
-The app posts device metadata, settings and changed usage days to `POST /v1/devices/:deviceId/sync`. The server replaces each submitted document. A deleted day removes the corresponding MongoDB document. The app remembers successfully uploaded day hashes and sends only changed days on later uploads. Large initial uploads are split into batches.
+The app posts device metadata, settings and changed usage days to `POST /v1/devices/:deviceId/sync`. The server replaces each submitted document. A deleted day removes the corresponding MongoDB document. Local tracking queues dates only when their usage records change. Cloud sync reads those dates in batches and clears them after a successful upload. Changes made during an upload remain queued for the next sync. Large initial uploads are split into batches.
+
+When there are no pending usage changes or changes to device metadata or settings, a sync makes no network request. The local refresh timestamp is included with the next upload and does not trigger a request on its own. The database upgrade queues existing local dates for one upload.
 
 Uploads are one-way. Cloud edits and deletions do not change local history, and reinstalling creates a new installation ID. Unchanged remote days are not checked or restored.
 
@@ -26,7 +28,11 @@ The authenticated `GET /v1/leaderboard?period=today&deviceId=...` and `?period=w
 
 Turning cloud sync off hides the device from the leaderboard through `POST /v1/devices/:deviceId/leaderboard/hide`. If the device is offline, Android queues the request until a connection is available. Other devices may still see the old ranking until the request succeeds. Previously uploaded data remains in the cloud. Enabling sync and completing an upload makes the device visible again. Devices running older app versions without the visibility flag are excluded from rankings.
 
-Android schedules background work about every 15 minutes and requests sync when the app opens or settings change. Android can delay work. Offline changes remain pending for retry. Turning sync off stops future syncs, although an in-flight request may finish. Existing cloud records remain until deleted.
+Cloud uploads are scheduled about once every 24 hours. A new schedule starts after 24 hours. Use **Settings → Cloud sync → Sync now** to upload immediately. Opening the app and changing settings do not trigger uploads. Android can delay background work. Failed uploads retry with exponential backoff, starting at one minute and doubling for up to five total attempts. After the final failure, Daylens posts a notification if notifications are allowed. Pending dates remain queued for the next daily upload or a manual sync. Turning sync off cancels upload retries, although an in-flight request may finish. Existing cloud records remain until deleted.
+
+Allow notifications when enabling cloud sync, or use **Settings → Cloud sync → Enable failure alerts**. Android notification settings can also disable the cloud failure channel.
+
+Local usage tracking runs separately, about hourly in the background. While the app is open, local usage refreshes about every five minutes. A cloud sync also refreshes local usage before uploading when usage access is granted.
 
 Reinstalling the app creates a new installation ID. This setup does not provide account-based cross-device sync or recovery after app data is removed.
 

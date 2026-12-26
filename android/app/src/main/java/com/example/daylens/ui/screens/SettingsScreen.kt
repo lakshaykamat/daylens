@@ -50,7 +50,8 @@ private fun SettingsItem(icon: ImageVector, title: String, subtitle: String, onC
 @Composable
 fun SettingsScreen(settings: Settings, access: Boolean, onBack: () -> Unit, onTheme: (ThemeMode) -> Unit,
     onCloud: (Boolean) -> Unit, cloudActivity: CloudSync.Activity,
-    onRetryCloud: () -> Unit, onDeviceName: (String) -> Unit) {
+    onRetryCloud: () -> Unit, onDeviceName: (String) -> Unit,
+    alertsEnabled: Boolean = true, onEnableAlerts: () -> Unit = {}) {
     val context = LocalContext.current
     val defaultName = remember(context) { defaultDeviceName(context) }
     val deviceName = settings.deviceName ?: defaultName
@@ -81,8 +82,9 @@ fun SettingsScreen(settings: Settings, access: Boolean, onBack: () -> Unit, onTh
                         !settings.cloudEnabled -> "Off"
                         cloudActivity == CloudSync.Activity.RUNNING -> "Syncing"
                         cloudActivity == CloudSync.Activity.QUEUED -> "Waiting to sync"
+                        settings.cloudError != null -> "Sync failed"
                         settings.cloudUploaded > 0 -> "Last synced ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(settings.cloudUploaded))}"
-                        else -> "On"
+                        else -> "Daily · No uploads yet"
                     }
                     Text(status, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -93,9 +95,23 @@ fun SettingsScreen(settings: Settings, access: Boolean, onBack: () -> Unit, onTh
                     onCheckedChange = { if (it) dialog = "cloud" else onCloud(false) })
             }
             if (settings.cloudEnabled && CloudSync.configured) {
+                Text("Uploads daily. Use Sync now for an immediate upload.",
+                    modifier = Modifier.padding(start = 40.dp), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                settings.cloudError?.let { error ->
+                    Text(error, modifier = Modifier.padding(start = 40.dp),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 Row(Modifier.fillMaxWidth().padding(start = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onRetryCloud, enabled = cloudActivity != CloudSync.Activity.RUNNING) {
                         Text(if (cloudActivity == CloudSync.Activity.RUNNING) "Syncing..." else "Sync now")
+                    }
+                }
+                if (!alertsEnabled) {
+                    Text("Failure notifications are off.", modifier = Modifier.padding(start = 40.dp),
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onEnableAlerts, modifier = Modifier.padding(start = 40.dp)) {
+                        Text("Enable failure alerts")
                     }
                 }
             }

@@ -25,6 +25,8 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
     private val _history = MutableStateFlow<History?>(null)
     val history = _history.asStateFlow()
     private var historyJob: Job? = null
+    private var refreshJob: Job? = null
+    private var observingHistory = false
     val settings = repo.preferences.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Settings())
     val cloudActivity = CloudSync.activity(application).stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), CloudSync.Activity.IDLE
@@ -38,19 +40,29 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
     private val _initialLoading = MutableStateFlow(true)
     val initialLoading = _initialLoading.asStateFlow()
     private var scheduled = false
-    private var cloudScheduled = false
+    private var cloudInitialized = false
 
     private fun observeHistory() {
+        if (!observingHistory) return
         if (historyJob?.isActive == true) return
         historyJob = viewModelScope.launch {
             repo.history.collect { _history.value = it }
         }
     }
 
+    fun stopObservingHistory() {
+        observingHistory = false
+        historyJob?.cancel()
+        historyJob = null
+    }
+
+    fun tick() { _now.value = System.currentTimeMillis() }
+
     fun refresh() {
+        observingHistory = true
         val previouslyHadAccess = _access.value
         _access.value = repo.hasAccess()
-        _now.value = System.currentTimeMillis()
+        tick()
         if (!previouslyHadAccess && access.value) {
             historyJob?.cancel()
             historyJob = null
@@ -59,12 +71,11 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
             }
             _initialLoading.value = true
         }
-        viewModelScope.launch {
-            if (!repo.preferences.values.first().cloudEnabled) {
-                CloudSync.scheduleHide(getApplication())
-            } else if (!cloudScheduled) {
-                CloudSync.schedule(getApplication())
-                cloudScheduled = true
+        if (!cloudInitialized) {
+            cloudInitialized = true
+            viewModelScope.launch {
+                if (repo.preferences.values.first().cloudEnabled) CloudSync.schedule(getApplication())
+                else CloudSync.scheduleHide(getApplication())
             }
         }
         if (!access.value) {
@@ -74,7 +85,8 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         if (!scheduled) { UsageSyncWorker.schedule(getApplication()); scheduled = true }
-        viewModelScope.launch {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
             try {
                 if (_history.value == null) {
                     val cached = repo.history.first()
@@ -84,7 +96,6 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 repo.sync()
-                if (repo.preferences.values.first().cloudEnabled) CloudSync.request(getApplication())
                 _syncError.value = false
                 _now.value = System.currentTimeMillis()
             } catch (cancelled: CancellationException) {
@@ -100,9 +111,6 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private suspend fun requestCloud() {
-        if (repo.preferences.values.first().cloudEnabled) CloudSync.request(getApplication(), replace = true)
-    }
     fun cloud(enabled: Boolean) = viewModelScope.launch {
         if (enabled && !CloudSync.configured) return@launch
         repo.preferences.cloudEnabled(enabled)
@@ -112,15 +120,14 @@ class DaylensViewModel(application: Application) : AndroidViewModel(application)
             CloudSync.cancel(getApplication())
             CloudSync.scheduleHide(getApplication())
         }
-        cloudScheduled = enabled
+        cloudInitialized = true
     }
-    fun retryCloud() = viewModelScope.launch {
-        if (repo.preferences.values.first().cloudEnabled) CloudSync.request(getApplication(), replace = true)
+    fun syncCloudNow() = viewModelScope.launch {
+        if (repo.preferences.values.first().cloudEnabled) CloudSync.request(getApplication())
     }
-    fun category(pkg: String, value: String) = viewModelScope.launch { repo.setCategory(pkg, value); requestCloud() }
-    fun theme(value: ThemeMode) = viewModelScope.launch { repo.setTheme(value); requestCloud() }
+    fun category(pkg: String, value: String) = viewModelScope.launch { repo.setCategory(pkg, value) }
+    fun theme(value: ThemeMode) = viewModelScope.launch { repo.setTheme(value) }
     fun deviceName(value: String) = viewModelScope.launch {
         repo.preferences.deviceName(value)
-        requestCloud()
     }
 }

@@ -1,6 +1,8 @@
 package com.example.daylens.ui
 
-import android.widget.Toast
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -11,6 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.example.daylens.cloud.CloudNotifications
 import com.example.daylens.presentation.DaylensViewModel
 import com.example.daylens.ui.components.*
 import com.example.daylens.ui.screens.*
@@ -36,10 +42,31 @@ fun DaylensApp(model: DaylensViewModel) {
     val initialLoading by model.initialLoading.collectAsStateWithLifecycle()
     val cloudActivity by model.cloudActivity.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(settings.cloudEnabled, settings.cloudErrorAt) {
-        if (settings.cloudEnabled && settings.cloudError != null) {
-            Toast.makeText(context, settings.cloudError, Toast.LENGTH_SHORT).show()
+    var notificationRevision by remember { mutableIntStateOf(0) }
+    var askedForAlerts by rememberSaveable { mutableStateOf(false) }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notificationRevision++
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) notificationRevision++
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val alertsEnabled = remember(context, notificationRevision) { CloudNotifications.canPost(context) }
+    fun requestAlerts() {
+        if (CloudNotifications.needsPermission(context) && !askedForAlerts) {
+            askedForAlerts = true
+            permissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            context.startActivity(CloudNotifications.settingsIntent(context))
+        }
+    }
+    fun setCloud(enabled: Boolean) {
+        model.cloud(enabled)
+        if (enabled && CloudNotifications.needsPermission(context) && !askedForAlerts) requestAlerts()
     }
     val history = loadedHistory ?: run {
         DayLensTheme(settings.theme) { UsageLoading() }
@@ -94,7 +121,8 @@ fun DaylensApp(model: DaylensViewModel) {
                     onboarding -> OnboardingScreen()
                     detail != null -> AppDetailsScreen(detail!!, history, today, model::category) { detail = null }
                     showSettings -> SettingsScreen(settings, access, { showSettings = false }, model::theme,
-                        { model.cloud(it) }, cloudActivity, { model.retryCloud() }, { model.deviceName(it) })
+                        { setCloud(it) }, cloudActivity, { model.syncCloudNow() }, { model.deviceName(it) },
+                        alertsEnabled, { requestAlerts() })
                     else -> stateHolder.SaveableStateProvider(route) {
                         when (route) {
                             "today" -> HomeScreen(history, today, observedUntil, access, syncError,
@@ -103,7 +131,7 @@ fun DaylensApp(model: DaylensViewModel) {
                             "analytics" -> AnalyticsScreen(history, today, { detail = it }, { showSettings = true })
                             "leaderboard" -> LeaderboardScreen(
                                 settings.cloudEnabled, settings.cloudUploaded,
-                                onEnableCloud = { model.cloud(true) }, onSettings = { showSettings = true }
+                                onEnableCloud = { setCloud(true) }, onSettings = { showSettings = true }
                             )
                             else -> Unit
                         }

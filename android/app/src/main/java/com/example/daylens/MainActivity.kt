@@ -24,9 +24,17 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     model.refresh()
-                    delay(60_000)
+                    repeat(5) {
+                        delay(60_000)
+                        model.tick()
+                    }
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        model.stopObservingHistory()
+        super.onStop()
     }
 }

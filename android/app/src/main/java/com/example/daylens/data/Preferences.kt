@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 private val Context.daylensDataStore by preferencesDataStore(name = "settings")
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -22,6 +23,7 @@ class Preferences(context: Context) {
     private object Keys {
         val theme = stringPreferencesKey("theme")
         val historyStart = longPreferencesKey("history_start")
+        val purgedHistoryStart = longPreferencesKey("purged_history_start")
         val lastSync = longPreferencesKey("last_sync")
         val cloudEnabled = booleanPreferencesKey("cloud_enabled")
         val cloudUploaded = longPreferencesKey("cloud_uploaded")
@@ -44,11 +46,16 @@ class Preferences(context: Context) {
         store.edit { it[Keys.deviceName] = name }
     }
     suspend fun synced(time: Long) { store.edit { it[Keys.lastSync] = time } }
+    suspend fun needsHistoryPurge(cutoff: Long) = store.data.first()[Keys.purgedHistoryStart] != cutoff
+    suspend fun historyPurged(cutoff: Long) { store.edit { it[Keys.purgedHistoryStart] = cutoff } }
     suspend fun cloudEnabled(enabled: Boolean) {
         store.edit { it[Keys.cloudEnabled] = enabled; it.remove(Keys.cloudError); it.remove(Keys.cloudErrorAt) }
     }
     suspend fun cloudSuccess(time: Long) {
         store.edit { it[Keys.cloudUploaded] = time; it.remove(Keys.cloudError); it.remove(Keys.cloudErrorAt) }
+    }
+    suspend fun clearCloudError() {
+        store.edit { it.remove(Keys.cloudError); it.remove(Keys.cloudErrorAt) }
     }
     suspend fun cloudFailure(message: String) {
         store.edit { it[Keys.cloudError] = message; it[Keys.cloudErrorAt] = System.currentTimeMillis() }

@@ -20,6 +20,8 @@ fun CloudSyncConsentDialog(onDismiss: () -> Unit, onEnable: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Sync uploads app usage, screen time, unlocks, categories and settings to the Daylens cloud.")
+                Text("Uploads run about once a day. You can also choose Sync now in Settings.")
+                Text("Failed uploads retry automatically. Daylens can notify you if all attempts fail.")
                 Text("Device details and a random installation ID are also included. The device name may contain a personal name.")
                 Text("Devices using the same cloud API token can view synced device names and screen-time totals on the leaderboard.")
                 Text("Turning sync off stops uploads and removes this device from the leaderboard when it reconnects. Existing cloud data stays there.")

@@ -1,7 +1,8 @@
 package com.example.daylens.cloud
 
 import com.example.daylens.data.CloudDay
-import com.example.daylens.data.CloudSnapshot
+import com.example.daylens.data.AppRule
+import com.example.daylens.data.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,13 +21,13 @@ internal object CloudCodec {
             .put("deleted", data.apps.isEmpty() && data.screen.isEmpty() && data.unlocks.isEmpty())
     }
 
-    fun settings(snapshot: CloudSnapshot): JSONObject {
+    fun settings(settings: Settings, appRules: List<AppRule>): JSONObject {
         val rules = JSONArray()
-        snapshot.history.rules.sortedBy { it.packageName }.forEach {
+        appRules.sortedBy { it.packageName }.forEach {
             rules.put(JSONObject().put("packageName", it.packageName).put("category", it.category ?: JSONObject.NULL))
         }
-        return JSONObject().put("theme", snapshot.settings.theme.name)
-            .put("historyStart", snapshot.settings.historyStart).put("lastSync", snapshot.settings.lastSync)
+        return JSONObject().put("theme", settings.theme.name)
+            .put("historyStart", settings.historyStart).put("lastSync", settings.lastSync)
             .put("appRules", rules)
     }
 }

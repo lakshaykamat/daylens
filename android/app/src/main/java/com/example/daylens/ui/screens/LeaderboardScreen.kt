@@ -57,7 +57,7 @@ fun LeaderboardScreen(
                 }
                 !CloudSync.configured -> EmptyMessage("Configure the cloud API to view device rankings.")
                 deviceId == null -> {
-                    EmptyMessage("Sync this device to view the leaderboard.")
+                    EmptyMessage("Choose Sync now in Settings or wait for the daily upload to view the leaderboard.")
                     TextButton(onClick = onSettings) { Text("Open settings") }
                 }
                 else -> LeaderboardContent(deviceId, cloudUploaded)
