@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f3">
+  <title>Daylens Privacy Policy | Android Screen Time Tracker</title>
+  <meta name="description" content="Learn how Daylens stores Android screen time locally, what optional cloud sync uploads, and how to manage your usage data.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://lakshaykamat.github.io/daylens/privacy.html">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/daylens-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Daylens">
+  <meta property="og:title" content="Daylens Privacy Policy">
+  <meta property="og:description" content="How Daylens handles local usage history and optional cloud sync.">
+  <meta property="og:url" content="https://lakshaykamat.github.io/daylens/privacy.html">
+  <meta property="og:image" content="https://lakshaykamat.github.io/daylens/assets/daylens-social.jpg">
+  <meta property="og:image:alt" content="Daylens Android screen time tracker">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Daylens Privacy Policy">
+  <meta name="twitter:description" content="How Daylens handles local usage history and optional cloud sync.">
+  <meta name="twitter:image" content="https://lakshaykamat.github.io/daylens/assets/daylens-social.jpg">
+  <meta name="twitter:image:alt" content="Daylens Android screen time tracker">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Daylens Privacy Policy",
+    "url": "https://lakshaykamat.github.io/daylens/privacy.html",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Daylens",
+      "url": "https://lakshaykamat.github.io/daylens/"
+    }
+  }
+  </script>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #1b211e; background: #faf8f3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.65; }
+    header, main, footer { width: min(760px, calc(100% - 40px)); margin-inline: auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; border-bottom: 1px solid #d7d2c6; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.3rem; text-decoration: none; }
+    .brand img { border-radius: 8px; }
+    main { padding-block: 36px; }
+    h1, h2 { line-height: 1.2; letter-spacing: -.025em; }
+    h1 { font-size: clamp(2.1rem, 6vw, 3.2rem); margin: 0 0 12px; }
+    h2 { margin-top: 2em; font-size: 1.5rem; }
+    p, li { max-width: 68ch; }
+    a { color: #34533d; text-underline-offset: .18em; }
+    a:focus-visible { outline: 3px solid #466a50; outline-offset: 4px; }
+    .intro { font-size: 1.12rem; color: #414b41; }
+    footer { border-top: 1px solid #d7d2c6; padding-block: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="assets/daylens-icon.png" width="32" height="32" alt="">Daylens</a>
+    <a href="./">Back to home</a>
+  </header>
+  <main>
+    <h1>Daylens Privacy Policy</h1>
+    <p class="intro">Daylens stores screen time and app usage on your Android device by default. Cloud sync is optional and must be enabled in Settings.</p>
+    <h2>Data stored on your device</h2>
+    <p>With Android Usage Access enabled, Daylens reads system usage events to calculate screen time, unlocks and app sessions. It stores usage history and app rules locally in its database and keeps preferences on the device. Android backup is disabled for the app.</p>
+    <h2>Optional cloud sync</h2>
+    <p>If you enable cloud sync, Daylens sends data to the configured API for storage in MongoDB. This can include a random installation ID, device name and model, manufacturer, Android and Daylens versions, time zone, app package names, categories, session and screen interval times, unlock timestamps, and selected settings. Device names can contain personal information.</p>
+    <p>The optional leaderboard uses synced device names and screen time totals to rank devices. Turning sync off requests that your device be hidden from the leaderboard. If you are offline, the request may be delayed. Previously uploaded records remain on the server.</p>
+    <h2>What Daylens does not upload</h2>
+    <p>Daylens does not upload screenshots, screen contents, passwords, messages, contacts, location, browsing history, URLs, hardware serial numbers or advertising IDs. Network infrastructure may separately log connection metadata.</p>
+    <h2>Managing and removing data</h2>
+    <p>You can revoke Usage Access in Android settings or turn cloud sync off in Daylens Settings. Turning sync off stops future uploads once any in-flight request completes. Cloud records are not automatically removed when you uninstall the app or disable sync. The API operator can remove an installation's records from the devices, usage_days and app_settings collections.</p>
+    <h2>Questions</h2>
+    <p>For questions about this policy or the source code, visit the <a href="https://github.com/lakshaykamat/daylens/issues">Daylens issue tracker</a>. Avoid posting private usage data in public issues.</p>
+  </main>
+  <footer><a href="./">Daylens home</a> · <a href="https://github.com/lakshaykamat/daylens">Source code</a></footer>
+</body>
+</html>

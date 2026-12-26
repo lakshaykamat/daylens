@@ -1,0 +1,70 @@
+# Cloud sync and API setup
+
+Cloud upload is off by default. Enable **Settings → Cloud sync** and review the consent dialog. Set the uploaded device name under **Settings → Device name**. The Android app posts JSON to the configured HTTPS API, which writes it to MongoDB.
+
+### What is uploaded
+
+| Collection | Fields |
+| --- | --- |
+| `devices` | Random installation ID, device name (or model fallback), manufacturer, brand, model, Android version and SDK, time zone, Daylens version |
+| `usage_days` | Installation ID, date, app package names and session start/end times and start flags, screen interval start/end times, exact unlock timestamps |
+| `app_settings` | Installation ID, theme, history cutoff, last local sync time, app package names and custom categories |
+
+The server adds a MongoDB ID and update timestamp. Timestamps are Unix milliseconds. The device name can contain a personal name. App package names and precise activity times can reveal sensitive habits.
+
+### What is excluded
+
+Daylens does not upload screen contents or screenshots, message contents, passwords, contacts, location, browsing history, URLs, phone numbers, IMEI, hardware serial numbers, Android advertising IDs, app icons or a full installed-app inventory. Browser app usage can still appear as a package name and time interval. Raw Android usage events and activity class names are not uploaded. The API bearer token is sent in the authorization header for authentication and is not stored in these documents. Network infrastructure may separately log connection metadata.
+
+### Upload behavior
+
+The app posts device metadata, settings and changed usage days to `POST /v1/devices/:deviceId/sync`. The server replaces each submitted document. A deleted day removes the corresponding MongoDB document. The app remembers successfully uploaded day hashes and sends only changed days on later uploads. Large initial uploads are split into batches.
+
+Uploads are one-way. Cloud edits and deletions do not change local history, and reinstalling creates a new installation ID. Unchanged remote days are not checked or restored.
+
+The authenticated `GET /v1/leaderboard?period=today&deviceId=...` and `?period=week&deviceId=...` endpoints return device names, ranks and screen-time totals. The requesting device must have cloud sync enabled and have completed an upload. Rankings use each device's local date, with weeks starting Monday. Results reflect the latest uploads.
+
+Turning cloud sync off hides the device from the leaderboard through `POST /v1/devices/:deviceId/leaderboard/hide`. If the device is offline, Android queues the request until a connection is available. Other devices may still see the old ranking until the request succeeds. Previously uploaded data remains in the cloud. Enabling sync and completing an upload makes the device visible again. Devices running older app versions without the visibility flag are excluded from rankings.
+
+Android schedules background work about every 15 minutes and requests sync when the app opens or settings change. Android can delay work. Offline changes remain pending for retry. Turning sync off stops future syncs, although an in-flight request may finish. Existing cloud records remain until deleted.
+
+Reinstalling the app creates a new installation ID. This setup does not provide account-based cross-device sync or recovery after app data is removed.
+
+### Set up the API
+
+The NestJS service in `server/` requires Node.js 22.16 or newer and a MongoDB instance such as Atlas. Run the setup commands from the repository root.
+
+1. Copy `server/.env.example` to `server/.env`. Set `MONGODB_URI`, `MONGODB_DB` and a random `API_TOKEN` of at least 32 characters. Use a least-privilege MongoDB account. Keep the file private.
+2. Generate a token with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. Run the following commands.
+
+```powershell
+Set-Location server
+npm ci
+npm run build
+npm start
+```
+
+The API listens on `127.0.0.1:3000` by default. Deploy it behind an HTTPS reverse proxy or on a managed host with TLS. Set `HOST=0.0.0.0` and `PORT` as required by the host. Configure MongoDB network access for the API host. No database credentials belong in the Android app.
+
+### Android build configuration
+
+Set `DAYLENS_API_URL` and `DAYLENS_API_TOKEN` in the Gradle process environment. Alternatively, put `daylens.apiUrl` and `daylens.apiToken` in the ignored `android/local.properties` file. Environment variables take precedence. Use the HTTPS URL of your API and the same token configured on the backend.
+
+The app reads these values from `BuildConfig`. Enable Cloud sync in Settings to consent to uploads. Android generates an installation ID and the API creates its MongoDB documents on first sync.
+
+**Build-time values are extractable from the APK.** This shared-token setup is for a trusted personal deployment. Anyone with the token can upload for any device ID. Use user authentication and scoped credentials for a public app. The Android token must match the token configured on the deployed API.
+
+Deploy the updated API before updating the Android app. The API uses the single upload endpoint above. To remove all cloud data for an installation, disable uploads first and delete its documents from `usage_days`, `app_settings` and `devices` administratively.
+
+### Server tests
+
+```powershell
+Set-Location server
+npm test
+$env:MONGODB_TEST_URI = "mongodb://127.0.0.1:27017"
+npm run test:integration
+Remove-Item Env:MONGODB_TEST_URI
+```
+
+The integration test creates and drops a uniquely named test database. Use a test MongoDB instance with permission to create and drop databases.

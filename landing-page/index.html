@@ -140,6 +140,7 @@
     .privacy-card .line-icon { color: var(--forest); }
     .privacy-card p { font-size: 15px; line-height: 1.35; font-weight: 500; }
     .privacy-summary { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .privacy-summary a { color: var(--forest-dark); text-decoration: underline; text-underline-offset: .18em; }
     .download-panel { margin-top: 30px; padding: 30px 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: var(--sand); }
     .download-panel h2 { font-size: 29px; margin-bottom: 15px; }
     .download-panel p { color: var(--muted); font-size: 13px; margin-top: 13px; }
@@ -458,7 +459,7 @@
       <div class="container hero-inner">
         <div class="hero-copy">
           <p class="eyebrow-pill"><svg class="line-icon"><use href="#shield"/></svg>Private by default · Local-first screen tracking</p>
-          <h1 id="hero-title">Understand your<br class="desktop-break"> screen time.</h1>
+          <h1 id="hero-title">Understand your<br class="desktop-break"> Android screen time.</h1>
           <p class="hero-description">Daylens is a privacy-first Android screen time tracker for daily app usage, hourly activity and weekly insights.</p>
           <div class="hero-actions">
             <a class="button button-primary" href="https://github.com/lakshaykamat/daylens/releases/latest/download/daylens-android.apk"><svg class="solid-icon"><use href="#android"/></svg>Download for Android</a>
@@ -476,7 +477,7 @@
         <section class="feature tracking" aria-labelledby="tracking-title">
           <div class="feature-copy">
             <p class="section-label">01 | Screen-time tracking <span>· Today dashboard</span></p>
-            <h2 id="tracking-title">Real-time awareness without judgment.</h2>
+            <h2 id="tracking-title">Daily screen time dashboard</h2>
             <p>See daily screen time, hourly activity, phone unlocks, sessions and screen-free periods in the Daylens Today dashboard.</p>
           </div>
           <div class="feature-art"><div class="phone mobile-phone"><img src="assets/daylens-today.webp" alt="Today dashboard with hourly activity and unlocks" width="1080" height="2340" loading="lazy"></div></div>
@@ -484,7 +485,7 @@
         <section class="feature apps" id="app-usage" aria-labelledby="apps-title">
           <div class="feature-copy">
             <p class="section-label">02 | App usage</p>
-            <h2 id="apps-title">Know where the time goes</h2>
+            <h2 id="apps-title">Android app usage and sessions</h2>
             <p>See which Android apps take the most time, then open an app to explore its seven-day usage trend and session history.</p>
           </div>
           <div class="app-phones">
@@ -504,7 +505,7 @@
           <div class="feature-art"><div class="phone"><img src="assets/daylens-leaderboard.webp" alt="Daylens device screen-time leaderboard" width="1080" height="2340" loading="lazy"></div></div>
           <div class="feature-copy">
             <p class="section-label">04 | Device leaderboard</p>
-            <h2 id="leaderboard-title">Shared awareness</h2>
+            <h2 id="leaderboard-title">Device screen time leaderboard</h2>
             <p>Compare screen time across synced devices on the optional Daylens leaderboard.</p>
             <p class="muted">Optional cross-device cloud sync is off by default.</p>
           </div>
@@ -518,7 +519,7 @@
           <div class="privacy-card"><svg class="line-icon"><use href="#eye-off"/></svg><p>No screenshots<br>or keylogs</p></div>
           <div class="privacy-card"><svg class="line-icon"><use href="#shield"/></svg><p>Android<br>permission-based</p></div>
         </div>
-        <p class="privacy-summary">Usage history stays on your device by default. If you enable cloud sync, device details, app package names and usage times are sent to the configured API.</p>
+        <p class="privacy-summary">Usage history stays on your device by default. If you enable cloud sync, device details, app package names and usage times are sent to the configured API. <a href="privacy.html">Read the privacy policy</a>.</p>
       </section>
       <section class="download-panel" id="download" aria-labelledby="download-title">
         <h2 id="download-title">A little more awareness. Every day.</h2>
@@ -534,7 +535,7 @@
       <div class="footer-main">
         <div><a class="brand footer-brand" href="#top"><img src="assets/daylens-logo.webp" alt="" width="24" height="24">Daylens</a><p>Mindful screen-time tracking, built for Android.</p></div>
         <nav aria-label="Footer navigation">
-          <a href="#features">Features</a><a href="#app-usage">App Usage</a><a href="#privacy">Privacy Policy</a><a href="https://github.com/lakshaykamat/daylens">GitHub</a><a href="https://github.com/lakshaykamat/daylens#readme">Documentation</a>
+          <a href="#features">Features</a><a href="#app-usage">App Usage</a><a href="privacy.html">Privacy Policy</a><a href="https://github.com/lakshaykamat/daylens">GitHub</a><a href="https://github.com/lakshaykamat/daylens#readme">Documentation</a>
         </nav>
       </div>
       <p class="copyright">© 2026 Daylens<span class="copyright-divider"> · </span><span class="copyright-credit">Built with Jetpack Compose &amp; Material Design 3</span></p>

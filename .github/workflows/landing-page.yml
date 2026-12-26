@@ -28,7 +28,7 @@ jobs:
       - name: Prepare landing page and SEO assets
         run: |
           mkdir _site
-          cp landing-page/index.html landing-page/sitemap.xml landing-page/robots.txt _site/
+          cp landing-page/index.html landing-page/privacy.html landing-page/sitemap.xml landing-page/robots.txt _site/
           cp -R landing-page/assets _site/assets
       - uses: actions/upload-pages-artifact@v3
         with:
