@@ -72,8 +72,16 @@ private fun AnalyticsContent(history: History, start: LocalDate, end: LocalDate,
     val daily = remember(history, start, period) { dailyTotals(history, start, periodEnd(start, period)) }
     val recorded = daily.mapNotNull { (day, duration) -> duration?.let { day to it } }
     val dailyAverage = recorded.takeIf { it.isNotEmpty() }?.let { it.sumOf { day -> day.second } / it.size }
+    val peak = remember(history, start, end) { peakUsageHour(screenHourlyTotals(history, start, end)) }
+    val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        InsightCard {
+            Row(Modifier.fillMaxWidth()) {
+                Metric("Avg screen time", dailyAverage?.let(::durationText) ?: "—", Modifier.weight(1f))
+                Metric("Peak", peak?.let { peakTimeText(it.hour) } ?: "—", Modifier.weight(1f))
+            }
+        }
         InsightCard {
             CardTitle("Daily Usage Trend")
             if (daily.none { it.second != null }) EmptyMessage("No screen time recorded for this period.")
@@ -99,7 +107,6 @@ private fun AnalyticsContent(history: History, start: LocalDate, end: LocalDate,
             Spacer(Modifier.height(16.dp))
             UsageAverageBar("Weekend", weekendAverage, maximum, MaterialTheme.colorScheme.secondary)
         }
-        val context = LocalContext.current
         val categories = remember(stats.apps, history.rules, context) {
             categoryTotals(stats.apps, history.rules) { AppCatalog.category(context, it) }
         }

@@ -19,7 +19,9 @@ import com.example.daylens.ui.components.*
 import com.example.daylens.ui.format.*
 import com.example.daylens.ui.util.openSettings
 import com.example.daylens.ui.theme.DaylensSpace
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun UsageLoading() {
@@ -136,14 +138,19 @@ fun HomeScreen(
         MetricStrip(listOf(
             "Unlocks" to (if (hasToday || stats.unlocks > 0) stats.unlocks.toString() else "—"),
             "Sessions" to (if (hasToday || sessions.isNotEmpty()) sessions.size.toString() else "—"),
-            "Avg session" to (if (sessions.isEmpty()) "—" else durationText(sessions.sumOf { it.duration } / sessions.size))
+            "Peak" to (peakUsageHour(stats.hourly)?.let { peakTimeText(it.hour) } ?: "—")
         ))
         InsightCard {
             CardTitle("Hourly activity")
             if (hasToday) {
-                ActivityChart(stats.hourly, hour) { hour = it }
-                if (hour != null) Text("${hourLabel(hour!!)} · ${durationText(stats.hourly[hour!!])}",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val observedHour = Instant.ofEpochMilli(observedUntil).atZone(ZoneId.systemDefault())
+                val elapsedHours = if (observedHour.toLocalDate() == today) observedHour.hour + 1 else 24
+                val hourlyAverage = stats.hourly.take(elapsedHours).sum() / elapsedHours
+                UsageChart(stats.hourly, listOf(0, 6, 12, 18).map(::hourLabel),
+                    selected = hour, onSelect = { hour = it }, showValueOnSelect = true,
+                    averageValue = hourlyAverage, averageLabel = "Hourly average",
+                    labelPositions = listOf(0, 6, 12, 18), valueLabels = stats.hourly.indices.map(::hourLabel),
+                    chartDescription = "Hourly activity chart")
             } else EmptyMessage("Hourly activity will appear after usage is recorded.")
         }
         val longest = gaps.maxByOrNull { it.duration }
@@ -151,7 +158,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(Glyph.CLOCK, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(7.dp))
-                Text(longest?.let { "${durationText(it.duration)} screen-free period (${clockText(it.start)} - ${clockText(it.end)})" }
+                Text(longest?.let { "${durationText(it.duration)} screen-free period (${clockText(it.start)} – ${clockText(it.end)})" }
                     ?: "No recorded screen-free period yet", style = MaterialTheme.typography.bodyMedium)
             }
         }

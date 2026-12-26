@@ -3,7 +3,17 @@ package com.example.daylens.domain.statistics
 import com.example.daylens.data.AppRule
 import com.example.daylens.data.AppUsage
 import com.example.daylens.data.History
+import com.example.daylens.tracking.Interval
+import com.example.daylens.tracking.UsageEngine
 import java.time.LocalDate
+import java.time.ZoneId
+
+fun appPeakHour(history: History, pkg: String, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): PeakHour? {
+    val intervals = history.apps.asSequence()
+        .filter { it.packageName == pkg && it.day == day.toString() }
+        .map { Interval(it.start, it.end) }.toList()
+    return peakUsageHour(UsageEngine.hourlyDurations(intervals, day, zone))
+}
 
 data class AppUsageSummary(
     val rule: AppRule?,

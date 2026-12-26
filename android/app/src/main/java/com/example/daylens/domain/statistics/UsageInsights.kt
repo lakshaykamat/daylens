@@ -28,6 +28,21 @@ fun recordedSessions(history: History): List<UsageSession> {
 fun sessionsStartingOn(history: History, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<UsageSession> =
     recordedSessions(history).filter { it.beginsSession && Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate() == day }
 
+/** Show only the portion of each session belonging to the selected day. */
+fun sessionsForDay(
+    sessions: List<UsageSession>, day: LocalDate, zone: ZoneId = ZoneId.systemDefault()
+): List<UsageSession> {
+    val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+    val end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    return sessions.mapNotNull { session ->
+        val clippedStart = maxOf(start, session.start)
+        val clippedEnd = minOf(end, session.end)
+        if (clippedStart >= clippedEnd) null
+        else session.copy(start = clippedStart, end = clippedEnd,
+            beginsSession = session.beginsSession && session.start >= start)
+    }.sortedWith(compareByDescending<UsageSession> { it.duration }.thenByDescending { it.start })
+}
+
 /** Report gaps bounded by recorded screen intervals or the last successful sync. */
 fun screenFreeWindows(
     history: History, day: LocalDate, observedUntil: Long, zone: ZoneId = ZoneId.systemDefault()

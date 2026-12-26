@@ -24,68 +24,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.daylens.ui.format.durationText
-import com.example.daylens.ui.format.hourlyScale
 import com.example.daylens.domain.statistics.categoryPercentages
-import com.example.daylens.ui.theme.Clay
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.PI
-
-@Composable
-fun ActivityChart(values: LongArray, selected: Int?, onSelect: (Int) -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
-    val accent = MaterialTheme.colorScheme.primaryContainer
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val peak = values.maxOrNull() ?: 0L
-    val scale = if (peak < 15 * 60_000L) max(60_000L, peak) else hourlyScale(values)
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(500)) }
-    Column {
-        Canvas(Modifier.fillMaxWidth().height(96.dp)
-            .semantics {
-                contentDescription = "Hourly activity chart"
-                customActions = values.indices.map { index ->
-                    CustomAccessibilityAction("Hour $index, ${durationText(values[index])}") {
-                        onSelect(index)
-                        true
-                    }
-                }
-            }.pointerInput(values.size) {
-                detectTapGestures { pos ->
-                    if (values.isNotEmpty()) onSelect((pos.x / size.width * values.size).toInt().coerceIn(values.indices))
-                }
-            }) {
-            for (i in 0..3) {
-                val y = size.height * i / 3
-                drawLine(grid.copy(alpha = .7f), Offset(0f, y), Offset(size.width, y), 1f)
-            }
-            if (values.isNotEmpty()) {
-                val slot = size.width / values.size
-                val width = slot * .78f
-                values.forEachIndexed { index, value ->
-                    if (value > 0) {
-                        val height = size.height * (value.toFloat() / scale).coerceIn(0f, 1f) * progress.value
-                        drawRoundRect(if (selected == index) accent else primary,
-                            Offset(index * slot + (slot - width) / 2, size.height - height),
-                            Size(width, height), CornerRadius(4.dp.toPx()))
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(5.dp))
-        Row(Modifier.fillMaxWidth()) {
-            // Each label marks the start of a six-hour interval on the 24-hour chart.
-            listOf("12 AM", "6 AM", "12 PM", "6 PM").forEach {
-                Box(Modifier.weight(1f)) {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = muted)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun UsageChart(
@@ -97,7 +41,11 @@ fun UsageChart(
     fixedMax: Long? = null,
     showValueOnSelect: Boolean = false,
     selectedValueLabel: String? = null,
-    averageValue: Long? = null
+    averageValue: Long? = null,
+    averageLabel: String = "Daily average",
+    labelPositions: List<Int>? = null,
+    valueLabels: List<String>? = null,
+    chartDescription: String = "Usage chart"
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -110,7 +58,10 @@ fun UsageChart(
     val textMeasurer = rememberTextMeasurer()
     val tooltipStyle = MaterialTheme.typography.labelMedium
     val selectedIndex = selected?.takeIf { it in values.indices }
-    val tooltipText = selectedIndex?.let { selectedValueLabel ?: durationText(values[it]) }
+    val tooltipText = selectedIndex?.let { index ->
+        selectedValueLabel ?: valueLabels?.getOrNull(index)?.let { "$it · ${durationText(values[index])}" }
+            ?: durationText(values[index])
+    }
     val tooltipSize = textMeasurer.measure(tooltipText ?: "00h 00m", style = tooltipStyle).size
     val tooltipHeight = with(density) { tooltipSize.height.toDp() } + 6.dp
     val headroom = if (showValueOnSelect) tooltipHeight + 4.dp else 0.dp
@@ -118,9 +69,10 @@ fun UsageChart(
         BoxWithConstraints(Modifier.fillMaxWidth().height(104.dp + headroom)) {
         Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(104.dp)
             .semantics {
-                contentDescription = "Usage chart"
+                contentDescription = chartDescription
                 customActions = values.indices.map { index ->
-                    CustomAccessibilityAction("Bar ${index + 1}, ${durationText(values[index])}") {
+                    val label = valueLabels?.getOrNull(index) ?: "Bar ${index + 1}"
+                    CustomAccessibilityAction("$label, ${durationText(values[index])}") {
                         onSelect(index)
                         true
                     }
@@ -176,7 +128,17 @@ fun UsageChart(
         }
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (labelPositions != null && values.isNotEmpty()) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val chartWidth = with(density) { maxWidth.toPx() }
+                labels.forEachIndexed { index, label ->
+                    val position = labelPositions.getOrNull(index) ?: return@forEachIndexed
+                    val labelWidth = textMeasurer.measure(label, style = tooltipStyle).size.width
+                    val x = (chartWidth * position / values.size).coerceIn(0f, (chartWidth - labelWidth).coerceAtLeast(0f))
+                    Text(label, Modifier.offset { IntOffset(x.roundToInt(), 0) }, style = tooltipStyle, color = muted)
+                }
+            }
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             labels.forEach { Text(it, style = MaterialTheme.typography.labelMedium, color = muted) }
         }
         if (averageValue != null) {
@@ -188,7 +150,7 @@ fun UsageChart(
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Daily average · ${durationText(averageValue)}", style = MaterialTheme.typography.labelMedium, color = muted)
+                Text("$averageLabel · ${durationText(averageValue)}", style = MaterialTheme.typography.labelMedium, color = muted)
             }
         }
     }
@@ -247,8 +209,6 @@ fun CategoryBreakdown(categories: List<Pair<String, Long>>) {
                         Spacer(Modifier.width(8.dp))
                         Text(durationText(duration), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(12.dp))
-                        Text("${percentages[index]}%", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

@@ -27,18 +27,16 @@ fun AppDetailsScreen(pkg: String, history: History, today: LocalDate, onCategory
     val context = LocalContext.current
     val label = remember(context, pkg) { AppCatalog.label(context, pkg) }
     val summary = remember(history, pkg, today) { appUsageSummary(history, pkg, today) }
+    val peakHour = remember(history, pkg, today) { appPeakHour(history, pkg, today) }
     val category = summary.rule?.category ?: remember(context, pkg) { AppCatalog.category(context, pkg) }
     val sessions = remember(history, pkg) { recordedSessions(history).filter { it.pkg == pkg }.sortedByDescending { it.start } }
-    val todaySessions = remember(sessions, today) {
-        val start = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val end = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        sessions.filter { it.beginsSession && it.start in start until end }
-    }
     val yesterday = summary.dailyDurations[5]
     val hasYesterday = history.apps.any { it.packageName == pkg && it.day == today.minusDays(1).toString() }
     val hasToday = history.apps.any { it.packageName == pkg && it.day == today.toString() }
-    var selected by rememberSaveable(pkg) { mutableStateOf<Int?>(null) }
+    var selected by rememberSaveable(pkg, today.toString()) { mutableStateOf(summary.days.indexOf(today)) }
     var showAll by rememberSaveable(pkg) { mutableStateOf(false) }
+    val historyDay = summary.days.getOrNull(selected) ?: today
+    val daySessions = remember(sessions, historyDay) { sessionsForDay(sessions, historyDay) }
     var categoryDialog by rememberSaveable(pkg) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         DetailHeader(label, onBack, leadingContent = { AppIcon(pkg, Modifier.size(32.dp)) })
@@ -54,37 +52,40 @@ fun AppDetailsScreen(pkg: String, history: History, today: LocalDate, onCategory
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Metric("Sessions", if (hasToday) todaySessions.size.toString() else "—")
-                    Metric("Avg session", if (todaySessions.isEmpty()) "—" else durationText(todaySessions.sumOf { it.duration } / todaySessions.size))
-                    Metric("Longest session", todaySessions.maxOfOrNull { it.duration }?.let(::durationText) ?: "—")
+                    Metric("Sessions", if (hasToday) summary.todaySessions.toString() else "—", Modifier.weight(1f))
+                    Metric("Peak", peakHour?.let { peakTimeText(it.hour) } ?: "—", Modifier.weight(1f))
                 }
             }
             InsightCard {
                 CardTitle("7-Day Usage Trend")
                 if (summary.dailyDurations.all { it == 0L }) EmptyMessage("No usage recorded in the last 7 days.")
                 else {
+                    val recordedDays = remember(history, summary.days) {
+                        val days = history.screen.mapTo(mutableSetOf()) { it.day }
+                        history.apps.forEach { days.add(it.day) }
+                        summary.days.count { it.toString() in days }
+                    }
+                    val dailyAverage = summary.dailyDurations.sum() / recordedDays.coerceAtLeast(1)
                     UsageChart(summary.dailyDurations,
                         summary.days.map { it.dayOfWeek.name.take(3).lowercase().replaceFirstChar { c -> c.titlecase() } },
-                        selected = selected, onSelect = { selected = it })
-                    selected?.let { Text("${summary.days[it].format(DateTimeFormatter.ofPattern("MMM d"))} · ${durationText(summary.dailyDurations[it])}",
-                        style = MaterialTheme.typography.bodyMedium) }
+                        selected = selected, onSelect = { selected = it; showAll = false }, showValueOnSelect = true,
+                        valueLabels = summary.days.map { it.format(DateTimeFormatter.ofPattern("MMM d")) },
+                        averageValue = dailyAverage, chartDescription = "7-day usage chart")
                 }
             }
             InsightCard {
                 CardTitle("Session History")
-                if (sessions.isEmpty()) EmptyMessage("No sessions recorded yet.")
-                sessions.take(if (showAll) sessions.size else 15).forEach { session ->
+                Text(if (historyDay == today) "Today" else historyDay.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (daySessions.isEmpty()) EmptyMessage("No sessions recorded for this day.")
+                daySessions.take(if (showAll) daySessions.size else 15).forEach { session ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(java.time.Instant.ofEpochMilli(session.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                .format(DateTimeFormatter.ofPattern("EEE, MMM d")), style = MaterialTheme.typography.titleMedium)
-                            Text("${clockText(session.start)} – ${clockText(session.end)}${if (!session.beginsSession) " · continued" else ""}",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text("${clockText(session.start)} – ${clockText(session.end)}", Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium)
                         Text(durationText(session.duration), style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                if (sessions.size > 15) TextButton(onClick = { showAll = !showAll }) {
+                if (daySessions.size > 15) TextButton(onClick = { showAll = !showAll }) {
                     Text(if (showAll) "Show less" else "Show more")
                 }
             }

@@ -11,50 +11,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.daylens.ui.components.*
+import com.example.daylens.ui.components.DaylensLogo
 import com.example.daylens.ui.util.openSettings
 
 @Composable
 fun OnboardingScreen() {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DaylensLogo(Modifier.size(30.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Daylens", style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.height(90.dp))
-        GlyphIcon(Glyph.CLOCK, Modifier.size(108.dp), MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(34.dp))
-        Text("Welcome to Daylens", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text("Minimal, privacy-first screen-time tracking.", textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(38.dp))
-        OnboardingBenefit(Glyph.SHIELD, "100% Local & Private", "Your usage data stays on your device by default.")
-        OnboardingBenefit(Glyph.LENS, "Zero Cloud Sync", "No accounts or tracking; cloud sync is off by default.")
-        OnboardingBenefit(Glyph.UNLOCK, "Usage Access", "Required to measure active app screen time.")
-        Spacer(Modifier.height(60.dp))
-        Button(onClick = { openSettings(context, AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS) },
-            modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Open Android Settings") }
-        Spacer(Modifier.height(8.dp))
-        Text("Select Daylens and enable Usage Access, then return here.",
-            textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun OnboardingBenefit(icon: Glyph, title: String, description: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        GlyphIcon(icon, Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(description, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight).padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Column(Modifier.widthIn(max = 400.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                DaylensLogo(Modifier.size(64.dp))
+                Spacer(Modifier.height(24.dp))
+                Text("Welcome to Daylens", style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text("Understand your screen time and app usage. Your data stays on your device by default.",
+                    style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(32.dp))
+                Button(onClick = { openSettings(context, AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Open Usage Access Settings")
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Select Daylens and enable Usage Access to start tracking.",
+                    style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

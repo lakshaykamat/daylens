@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lakshaykamat.github.io/daylens/sitemap.xml

@@ -11,6 +11,24 @@ data class AppTotal(val pkg: String, val duration: Long, val sessions: Int)
 data class Stats(
     val screen: Long, val unlocks: Int, val apps: List<AppTotal>, val hourly: LongArray
 )
+
+data class PeakHour(val hour: Int, val duration: Long)
+
+fun peakUsageHour(hourly: LongArray): PeakHour? {
+    val hour = hourly.indices.maxByOrNull { hourly[it] } ?: return null
+    return hourly[hour].takeIf { it > 0 }?.let { PeakHour(hour, it) }
+}
+
+/** Sum screen time by local hour across the selected date range. */
+fun screenHourlyTotals(history: History, start: LocalDate, end: LocalDate, zone: ZoneId = ZoneId.systemDefault()): LongArray {
+    val totals = LongArray(24)
+    val days = history.screen.filter { it.day >= start.toString() && it.day < end.toString() }.groupBy { it.day }
+    for ((day, rows) in days) {
+        val hourly = UsageEngine.hourlyDurations(rows.map { Interval(it.start, it.end) }, LocalDate.parse(day), zone)
+        for (hour in totals.indices) totals[hour] += hourly[hour]
+    }
+    return totals
+}
 enum class Period { DAY, WEEK, MONTH }
 
 fun periodStart(day: LocalDate, period: Period): LocalDate = when (period) {

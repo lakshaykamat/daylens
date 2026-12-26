@@ -5,8 +5,14 @@ Daylens is a local, privacy-first Android screen-time tracker built with Kotlin,
 ## Repository layout
 
 - `android/` contains the Android project, Gradle wrapper and app source.
-- `landing-page/index.html` is the standalone landing page. Open it directly in a browser.
+- `landing-page/index.html` is the static landing page. Open it directly in a browser with the adjacent `assets/` folder.
 - `server/` contains the NestJS API and MongoDB integration.
+
+### Landing page SEO
+
+The page uses `https://lakshaykamat.github.io/daylens/` as its canonical URL. If the deployment domain changes, update the canonical URL, social metadata, structured data, sitemap and robots file in `landing-page/` together. GitHub Pages project sites serve files under the repository path, so search engines may require the sitemap URL to be submitted directly in Search Console.
+
+The social preview is stored in `landing-page/assets/daylens-social.jpg`. To rebuild it, install Pillow and run `python landing-page/scripts/build-social-image.py`.
 
 ## Build and test
 

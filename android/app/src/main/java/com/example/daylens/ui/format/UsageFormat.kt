@@ -1,13 +1,9 @@
 package com.example.daylens.ui.format
 
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-
-fun hourlyScale(values: LongArray): Long {
-    val step = 15 * 60_000L
-    return maxOf(step, ((values.maxOrNull() ?: 0L) + step - 1) / step * step)
-}
 
 fun durationText(ms: Long): String {
     val minutes = (ms.coerceAtLeast(0) / 60_000)
@@ -18,7 +14,14 @@ fun durationText(ms: Long): String {
         else -> "0m"
     }
 }
-fun clockText(time: Long): String = DateTimeFormatter.ofPattern("h:mm a")
+private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+fun clockText(time: Long): String = clockFormat
     .format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
 
-fun hourLabel(hour: Int): String = "${if (hour % 12 == 0) 12 else hour % 12}${if (hour < 12) "a" else "p"}"
+fun peakTimeText(hour: Int): String {
+    require(hour in 0..23)
+    return "${hourLabel(hour).substringBefore(':')}–${hourLabel((hour + 1) % 24).substringBefore(':')}"
+}
+
+fun hourLabel(hour: Int): String = LocalTime.of(hour, 0).format(clockFormat)
