@@ -10,9 +10,9 @@ val localConfig = Properties().apply {
     val configFile = rootProject.file("local.properties")
     if (configFile.exists()) configFile.inputStream().use { load(it) }
 }
-fun cloudConfig(name: String, property: String): String =
+fun cloudConfig(name: String, property: String, fallback: String = ""): String =
     if (providers.gradleProperty("daylensPublicRelease").orNull == "true") ""
-    else System.getenv(name) ?: localConfig.getProperty(property, "")
+    else System.getenv(name) ?: localConfig.getProperty(property, fallback)
 fun buildString(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
 
 val signingPropertiesFile = rootProject.file("keystore/signing.properties")
@@ -30,9 +30,11 @@ android {
         applicationId = "com.daylens.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.3"
-        buildConfigField("String", "CLOUD_API_URL", buildString(cloudConfig("DAYLENS_API_URL", "daylens.apiUrl")))
+        versionCode = 5
+        versionName = "1.0.4"
+        buildConfigField("String", "CLOUD_API_URL", buildString(cloudConfig(
+            "DAYLENS_API_URL", "daylens.apiUrl", "https://daylens-alpha.vercel.app"
+        )))
         buildConfigField("String", "CLOUD_API_TOKEN", buildString(cloudConfig("DAYLENS_API_TOKEN", "daylens.apiToken")))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
